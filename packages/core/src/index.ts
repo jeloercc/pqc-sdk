@@ -107,25 +107,23 @@ export type FipsAlgorithm = (typeof FIPS_ALGORITHMS)[number];
  * SDK entry point: post-quantum hybrid encryption and digital signatures
  * with safe defaults, zero configuration.
  *
- * `keys.generate()` with no arguments still returns `ml-kem-768` (the
- * `pqcenc.v1` envelope); pass `{ algorithm: 'x-wing' }` for the classical+PQC
- * hybrid KEM (X25519 + ML-KEM-768, `pqcenc.v2` envelope) recommended for
- * long-term data — see the "Choosing an algorithm" guide. The no-arg default
- * changes to `x-wing` at v1.0.
+ * `keys.generate()` with no arguments returns `x-wing`, the X25519 +
+ * ML-KEM-768 hybrid (`pqcenc.v2` envelope). For standalone ML-KEM-768
+ * (`pqcenc.v1`), pass `{ algorithm: 'ml-kem-768' }` explicitly.
  *
  * @example
  * ```ts
  * import { pqc } from '@pqc-sdk/core';
  *
- * // Encryption (ML-KEM-768 + AES-256-GCM)
+ * // Default hybrid encryption (X-Wing: X25519 + ML-KEM-768 + AES-256-GCM)
  * const pair = await pqc.keys.generate();
  * const ciphertext = await pqc.encrypt('hello', pair.publicKey);
  * const plaintext = await pqc.decrypt(ciphertext, pair.secretKey);
  *
- * // Hybrid encryption (X-Wing: X25519 + ML-KEM-768 + AES-256-GCM)
- * const hybrid = await pqc.keys.generate({ algorithm: 'x-wing' });
- * const hybridCiphertext = await pqc.encrypt('hello', hybrid.publicKey);
- * const hybridPlaintext = await pqc.decrypt(hybridCiphertext, hybrid.secretKey);
+ * // Standalone encryption (ML-KEM-768 + AES-256-GCM)
+ * const standalone = await pqc.keys.generate({ algorithm: 'ml-kem-768' });
+ * const standaloneCiphertext = await pqc.encrypt('hello', standalone.publicKey);
+ * const standalonePlaintext = await pqc.decrypt(standaloneCiphertext, standalone.secretKey);
  *
  * // Signatures (ML-DSA-65)
  * const signer = await pqc.keys.generate({ algorithm: 'ml-dsa-65' });
