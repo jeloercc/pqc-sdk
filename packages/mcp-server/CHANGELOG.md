@@ -1,5 +1,13 @@
 # @pqc-sdk/mcp-server
 
+## 0.5.2
+
+### Patch Changes
+
+- d9b0fd5: Update development tooling used to build and verify the packages. Runtime dependencies and public APIs are unchanged.
+- Updated dependencies [d9b0fd5]
+  - @pqc-sdk/core@0.12.2
+
 ## 0.5.1
 
 ### Patch Changes
