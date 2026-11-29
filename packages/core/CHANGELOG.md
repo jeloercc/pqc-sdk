@@ -1,5 +1,11 @@
 # @pqc-sdk/core
 
+## 0.12.2
+
+### Patch Changes
+
+- d9b0fd5: Update development tooling used to build and verify the packages. Runtime dependencies and public APIs are unchanged.
+
 ## 0.12.1
 
 ### Patch Changes
