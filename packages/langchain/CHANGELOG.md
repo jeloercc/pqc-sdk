@@ -1,5 +1,11 @@
 # @pqc-sdk/langchain
 
+## 0.4.3
+
+### Patch Changes
+
+- e4f2426: Refresh the LangChain integration's dependency baseline for Core 1.5.1.
+
 ## 0.4.2
 
 ### Patch Changes
