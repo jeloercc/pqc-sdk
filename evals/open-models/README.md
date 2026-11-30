@@ -136,10 +136,12 @@ measures unconstrained tool calling, the way most deployments run it.
 
 ## Notes
 
-- `@langchain/core` is pinned to `1.2.12`, the version `@pqc-sdk/langchain`
-  is built and tested against, so only one copy exists in the workspace.
-  `@langchain/openai` is pinned to `1.5.13`, the newest release whose peer
-  range accepts that core. Newer releases need `^1.2.14`.
+- This private eval requires Node.js 22 or later because its OpenAI provider
+  dependencies require it. Use Node.js 24 to run the eval. Public SDK packages
+  retain their Node.js 20 minimum.
+- The eval pins `@langchain/core` to `1.5.1` and `@langchain/openai` to `1.8.5`.
+  The provider requires Core `^1.5.0`, and `@pqc-sdk/langchain` uses Core
+  `^1.5.1` as its development dependency, allowing a shared workspace resolution.
 - `createReactAgent` is deprecated in `@langchain/langgraph` 1.x in favor of
   `createAgent` from the `langchain` package. It is used here because it
   works and it's the API the `@pqc-sdk/langchain` docs point to.
