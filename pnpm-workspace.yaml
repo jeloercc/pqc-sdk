@@ -18,4 +18,6 @@ overrides:
   'tsup>esbuild': '0.28.2'
 
 patchedDependencies:
+  floating-vue@5.4.0: patches/floating-vue@5.4.0.patch
   typedoc@0.28.20: patches/typedoc@0.28.20.patch
+  vitepress@1.6.4: patches/vitepress@1.6.4.patch
