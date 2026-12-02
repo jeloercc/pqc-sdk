@@ -1,0 +1,9 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "resolveJsonModule": true,
+    "types": ["node", "vitepress/client"]
+  },
+  "include": ["config.mts", "theme/**/*.ts"]
+}

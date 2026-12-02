@@ -1,7 +1,45 @@
-import { transformerTwoslash } from '@shikijs/vitepress-twoslash';
+import { rendererFloatingVue, transformerTwoslash } from '@shikijs/vitepress-twoslash';
+import { createHighlighter } from 'shiki';
 import { defineConfig } from 'vitepress';
 
 import typedocSidebar from '../api/typedoc-sidebar.json';
+
+// The Twoslash adapter requires a Shiki 4 context for its transformer hooks.
+const themes = { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' } as const;
+const twoslashHighlighter = await createHighlighter({
+  themes: Object.values(themes),
+  langs: ['ts', 'tsx', 'js', 'jsx', 'json', 'vue'],
+});
+const floatingRenderer = rendererFloatingVue();
+const twoslash = transformerTwoslash({
+  renderer: {
+    ...floatingRenderer,
+    nodeStaticInfo(info, token) {
+      const menu = floatingRenderer.nodeStaticInfo.call(this, info, token);
+      if (menu.type !== 'element' || menu.tagName !== 'v-menu') return menu;
+      const trigger = menu.children?.[0];
+      if (trigger?.type !== 'element' || !menu.children) {
+        throw new Error('Expected a Twoslash hover trigger');
+      }
+      Object.assign(trigger.properties, {
+        tabIndex: 0,
+        // Touch release can synthesize focus after FloatingVue dismisses the hint.
+        '@focus': "$event.target.matches(':focus-visible') && show()",
+        '@blur': 'hide()',
+        '@keydown.esc.stop': 'hide()',
+      });
+      menu.children[0] = {
+        type: 'element',
+        tagName: 'template',
+        properties: { 'v-slot:default': '{ show, hide }' },
+        content: { type: 'root', children: [trigger] },
+        children: [],
+      };
+      return menu;
+    },
+  },
+  twoslashOptions: { compilerOptions: { lib: ['ES2022', 'DOM'], types: ['node'] } },
+});
 
 export default defineConfig({
   title: 'PQC SDK',
@@ -11,16 +49,29 @@ export default defineConfig({
   base: '/pqc-sdk/',
   ignoreDeadLinks: true,
   markdown: {
-    codeTransformers: [
-      transformerTwoslash({
-        twoslashOptions: {
-          compilerOptions: {
-            lib: ['ES2022', 'DOM'],
-            types: ['node'],
-          },
-        },
-      }),
-    ],
+    theme: themes,
+    config(md) {
+      const highlight = md.options.highlight;
+      if (!highlight) throw new Error('VitePress did not initialize code highlighting');
+
+      md.options.highlight = (code, lang, attrs) => {
+        if (!/\btwoslash\b/.test(attrs)) return highlight(code, lang, attrs);
+        return twoslashHighlighter.codeToHtml(code.trimEnd(), {
+          lang,
+          themes,
+          defaultColor: false,
+          meta: { __raw: attrs },
+          transformers: [
+            {
+              pre(node) {
+                this.addClassToHast(node, 'vp-code');
+              },
+            },
+            twoslash,
+          ],
+        });
+      };
+    },
   },
   themeConfig: {
     nav: [

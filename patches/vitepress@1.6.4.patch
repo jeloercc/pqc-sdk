@@ -1,0 +1,90 @@
+--- a/dist/client/theme-default/components/VPSidebarItem.vue
++++ b/dist/client/theme-default/components/VPSidebarItem.vue
+@@ -31,7 +31,7 @@
+       : `h${props.depth + 2}`
+ })
+ 
+-const itemRole = computed(() => (isLink.value ? undefined : 'button'))
++const groupButton = computed(() => collapsible.value && hasChildren.value && !isLink.value)
+ 
+ const classes = computed(() => [
+   [`level-${props.depth}`],
+@@ -42,32 +42,19 @@
+   { 'has-active': hasActiveLink.value }
+ ])
+ 
+-function onItemInteraction(e: MouseEvent | Event) {
+-  if ('key' in e && e.key !== 'Enter') {
+-    return
+-  }
+-  !props.item.link && toggle()
+-}
+-
+-function onCaretClick() {
+-  props.item.link && toggle()
+-}
+ </script>
+ 
+ <template>
+   <component :is="sectionTag" class="VPSidebarItem" :class="classes">
+-    <div
++    <component
++      :is="groupButton ? 'button' : 'div'"
+       v-if="item.text"
+       class="item"
+-      :role="itemRole"
+-      v-on="
+-        item.items
+-          ? { click: onItemInteraction, keydown: onItemInteraction }
+-          : {}
+-      "
+-      :tabindex="item.items && 0"
++      :type="groupButton ? 'button' : undefined"
++      :aria-expanded="groupButton ? !collapsed : undefined"
++      @click="groupButton && toggle()"
+     >
+-      <div class="indicator" />
++      <span class="indicator" />
+ 
+       <VPLink
+         v-if="item.link"
+@@ -79,20 +66,21 @@
+       >
+         <component :is="textTag" class="text" v-html="item.text" />
+       </VPLink>
+-      <component v-else :is="textTag" class="text" v-html="item.text" />
+-
+-      <div
++      <component v-else :is="groupButton ? 'span' : textTag" class="text" v-html="item.text" />
++
++      <component
++        :is="groupButton ? 'span' : 'button'"
+         v-if="item.collapsed != null && item.items && item.items.length"
+         class="caret"
+-        role="button"
+-        aria-label="toggle section"
+-        @click="onCaretClick"
+-        @keydown.enter="onCaretClick"
+-        tabindex="0"
++        :type="groupButton ? undefined : 'button'"
++        :aria-hidden="groupButton || undefined"
++        :aria-label="groupButton ? undefined : 'Toggle ' + item.text"
++        :aria-expanded="groupButton ? undefined : !collapsed"
++        @click="!groupButton && toggle()"
+       >
+         <span class="vpi-chevron-right caret-icon" />
+-      </div>
+-    </div>
++      </component>
++    </component>
+ 
+     <div v-if="item.items && item.items.length" class="items">
+       <template v-if="depth < 5">
+@@ -118,6 +106,7 @@
+ 
+ .item {
+   position: relative;
++  text-align: start;
+   display: flex;
+   width: 100%;
+ }

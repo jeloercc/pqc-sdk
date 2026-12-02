@@ -1,0 +1,13 @@
+:root {
+  --vp-code-lang-color: var(--vp-c-text-2);
+}
+
+/* Let readers select the identifier while its type hint is focused. */
+.twoslash-hover > [tabindex='0'] {
+  user-select: all;
+}
+
+.twoslash-hover > [tabindex='0']:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 1px;
+}

@@ -1,0 +1,30 @@
+diff --git a/dist/floating-vue.mjs b/dist/floating-vue.mjs
+--- a/dist/floating-vue.mjs
++++ b/dist/floating-vue.mjs
+@@ -1,4 +1,4 @@
+-import { createApp, defineComponent, h, ref } from "vue";
++import { createApp, defineComponent, h, ref, useId } from "vue";
+ import { arrow, autoPlacement, computePosition, flip, getOverflowAncestors, offset, shift, size } from "@floating-ui/dom";
+ //#region package.json
+ var version = "5.4.0";
+@@ -408,7 +408,7 @@
+ 				},
+ 				transformOrigin: null
+ 			},
+-			randomId: `popper_${[Math.random(), Date.now()].map((n) => n.toString(36).substring(2, 10)).join("_")}`,
++			randomId: `popper_${useId()}`,
+ 			shownChildren: /* @__PURE__ */ new Set(),
+ 			lastAutoHide: true,
+ 			pendingHide: false,
+diff --git a/dist/floating-vue.umd.js b/dist/floating-vue.umd.js
+--- a/dist/floating-vue.umd.js
++++ b/dist/floating-vue.umd.js
+@@ -417,7 +417,7 @@
+ 					},
+ 					transformOrigin: null
+ 				},
+-				randomId: `popper_${[Math.random(), Date.now()].map((n) => n.toString(36).substring(2, 10)).join("_")}`,
++				randomId: `popper_${vue.useId()}`,
+ 				shownChildren: /* @__PURE__ */ new Set(),
+ 				lastAutoHide: true,
+ 				pendingHide: false,
