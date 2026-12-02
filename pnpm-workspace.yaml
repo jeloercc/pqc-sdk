@@ -9,7 +9,9 @@ overrides:
   'vitepress>vite': '6.4.6'
   # Patched versions checked with Node 20 lint and tests.
   'glob@13.0.7': '14.0.2'
-  '@typescript-eslint/typescript-estree>minimatch': '11.0.1'
+  '@typescript-eslint/typescript-estree>minimatch': '11.0.9'
+  # Remove when the pinned Miniflare release includes ws 8.23.0 or later.
+  'miniflare@5.20261123.1-beta>ws': '8.23.0'
   # The TypeDoc patch below adapts discovery to minimatch's public partial API.
   'typedoc@0.28.20>minimatch': '11.0.9'
   # Use the corrected esbuild while keeping bundle-require's peer aligned.
