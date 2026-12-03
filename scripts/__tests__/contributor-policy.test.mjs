@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { reportCiTrial, trialContext } from '../ci-attribution.mjs';
 import {
   assertAuthorship,
   createGitHubClient,
@@ -148,6 +149,280 @@ function fixture(overrides = {}) {
   return { data, calls, api };
 }
 const expected = { number: 7, head: HEAD, base: BASE };
+
+function trialFixture() {
+  const f = fixture();
+  const repo = { id: 52, full_name: policy.repository };
+  const association = structuredClone(f.data.run.pull_requests[0]);
+  association.head.repo.id = association.base.repo.id = repo.id;
+  const ci = {
+    id: 31,
+    run_attempt: 2,
+    workflow_id: 51,
+    path: '.github/workflows/ci.yml',
+    event: 'pull_request',
+    status: 'completed',
+    conclusion: 'success',
+    repository: repo,
+    head_repository: repo,
+    head_sha: HEAD,
+    head_branch: 'owner-update',
+    pull_requests: [association],
+  };
+  const verifier = {
+    id: 32,
+    run_attempt: 1,
+    workflow_id: 53,
+    path: '.github/workflows/ci-attribution.yml',
+    event: 'workflow_run',
+    status: 'completed',
+    conclusion: 'success',
+    repository: repo,
+    head_repository: repo,
+    head_sha: BASE,
+    head_branch: 'main',
+    display_title: 'Owner attribution from CI 31 attempt 2',
+  };
+  const event = { action: 'completed', repository: repo, workflow_run: structuredClone(ci) };
+  const env = {
+    GITHUB_EVENT_NAME: 'workflow_run',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_WORKFLOW_REF: policy.repository + '/' + verifier.path + '@refs/heads/main',
+    GITHUB_REPOSITORY: policy.repository,
+    GITHUB_REPOSITORY_ID: '52',
+    GITHUB_SHA: BASE,
+    GITHUB_WORKFLOW_SHA: BASE,
+    GITHUB_RUN_ID: '32',
+    GITHUB_RUN_ATTEMPT: '1',
+  };
+  const open = [f.data.pr];
+  const trialStatus = {
+    ...f.data.statuses[0],
+    context: trialContext(policy),
+    target_url: `https://github.com/${policy.repository}/actions/runs/32/attempts/1`,
+  };
+  f.data.statuses.unshift(trialStatus);
+  const api = async (path, options) => {
+    if (path.endsWith('/actions/runs/31')) return ci;
+    if (path.endsWith('/actions/runs/32')) return verifier;
+    if (path.endsWith('/actions/workflows/ci.yml'))
+      return { id: 51, path: '.github/workflows/ci.yml' };
+    if (path.endsWith('/actions/workflows/ci-attribution.yml'))
+      return { id: 53, path: '.github/workflows/ci-attribution.yml' };
+    if (path.endsWith('/pulls?state=open&per_page=100&page=1')) return open;
+    return f.api(path, options);
+  };
+  return { ...f, api, ci, verifier, event, env, open, trialStatus };
+}
+
+const verifyTrial = (f) =>
+  runMergeCli(['--verify-trial', '--pr', '7', '--head', HEAD], {
+    api: f.api,
+    readFile: () => JSON.stringify(policy),
+  });
+
+test('completed PR CI reports only the trial context and binds both attempts', async () => {
+  const f = trialFixture();
+  const result = await reportCiTrial(f.api, policy, f.event, f.env);
+  assert.equal(result.state, 'success');
+  const writes = f.calls.filter((c) => c.method === 'POST');
+  assert.deepEqual(
+    writes.map((c) => c.body.state),
+    ['pending', 'success'],
+  );
+  for (const c of writes) {
+    assert.equal(c.path, `repos/${policy.repository}/statuses/${HEAD}`);
+    assert.equal(c.body.context, f.trialStatus.context);
+    assert.equal(c.body.target_url, f.trialStatus.target_url);
+  }
+  assert.equal(writes[1].body.description, f.trialStatus.description);
+  const verified = trialFixture();
+  assert.deepEqual(await verifyTrial(verified), {
+    state: 'trial-verified',
+    ...expected,
+    tree: TREE,
+  });
+  assert.ok(verified.calls.every((c) => c.method === 'GET'));
+});
+
+test('trial records owner, head, base and duplicate-PR failures on the reviewed head', async () => {
+  for (const [code, change] of [
+    [
+      'PR_AUTHOR_NOT_ALLOWED',
+      (f) => {
+        f.data.pr.user.id = 1005;
+      },
+    ],
+    [
+      'BASE_CHANGED',
+      (f) => {
+        f.data.main = TREE;
+      },
+    ],
+    [
+      'HEAD_CHANGED',
+      (f) => {
+        f.data.changeOnRead = 2;
+      },
+    ],
+    [
+      'AMBIGUOUS_PR',
+      (f) => {
+        f.open.push({ ...f.data.pr, number: 8 });
+      },
+    ],
+  ]) {
+    const f = trialFixture();
+    change(f);
+    await assert.rejects(reportCiTrial(f.api, policy, f.event, f.env), error(code));
+    assert.deepEqual(
+      f.calls.filter((c) => c.method === 'POST').map((c) => c.body.state),
+      ['pending', 'failure'],
+    );
+  }
+});
+
+test('trial rejects an unbound event or CI run before publishing', async () => {
+  for (const change of [
+    (f) => {
+      f.env.GITHUB_EVENT_NAME = 'pull_request';
+    },
+    (f) => {
+      f.env.GITHUB_WORKFLOW_REF += '-other';
+    },
+    (f) => {
+      f.env.GITHUB_WORKFLOW_SHA = HEAD;
+    },
+    (f) => {
+      f.ci.workflow_id++;
+    },
+    (f) => {
+      f.ci.event = 'push';
+    },
+    (f) => {
+      f.ci.path = f.verifier.path;
+    },
+    (f) => {
+      f.ci.head_repository = { id: 99, full_name: 'other/repo' };
+    },
+    (f) => {
+      f.ci.run_attempt++;
+    },
+    (f) => {
+      f.ci.pull_requests.length = 0;
+    },
+    (f) => {
+      f.ci.pull_requests.push(f.ci.pull_requests[0]);
+    },
+    (f) => {
+      f.ci.pull_requests[0].base.sha = TREE;
+    },
+    (f) => {
+      f.event.workflow_run.head_sha = TREE;
+    },
+  ]) {
+    const f = trialFixture();
+    change(f);
+    await assert.rejects(reportCiTrial(f.api, policy, f.event, f.env));
+    assert.ok(f.calls.every((c) => c.method === 'GET'));
+  }
+});
+
+test('trial verification rejects a stale status, a different issuer, attempt or PR', async () => {
+  for (const change of [
+    (f) => {
+      f.trialStatus.creator = { id: 17 };
+    },
+    (f) => {
+      f.trialStatus.description = 'stale';
+    },
+    (f) => {
+      f.trialStatus.target_url += '/other';
+    },
+    (f) => {
+      f.verifier.run_attempt++;
+    },
+    (f) => {
+      f.verifier.workflow_id = 51;
+    },
+    (f) => {
+      f.verifier.head_sha = TREE;
+    },
+    (f) => {
+      f.verifier.conclusion = 'failure';
+    },
+    (f) => {
+      f.verifier.display_title = 'another run';
+    },
+    (f) => {
+      f.ci.run_attempt++;
+    },
+    (f) => {
+      f.ci.pull_requests[0].number++;
+    },
+    (f) => {
+      f.open.push({ ...f.data.pr, number: 8 });
+    },
+  ]) {
+    const f = trialFixture();
+    change(f);
+    await assert.rejects(verifyTrial(f));
+    assert.ok(f.calls.every((c) => c.method === 'GET'));
+  }
+});
+
+test('a CI rerun starting during inspection invalidates the previous attempt', async () => {
+  const f = trialFixture();
+  let reads = 0;
+  const api = async (path, options) => {
+    if (path.endsWith('/actions/runs/31') && ++reads === 2) f.ci.run_attempt++;
+    return f.api(path, options);
+  };
+  await assert.rejects(reportCiTrial(api, policy, f.event, f.env), error('INVALID_CI_RUN'));
+  assert.equal(f.calls.filter((c) => c.method === 'POST').at(-1).body.state, 'failure');
+});
+
+test('duplicate head detection includes later pages and rejects incomplete lists', async () => {
+  for (const [lastPage, code] of [
+    [[{ number: 8, head: { sha: HEAD } }], 'AMBIGUOUS_PR'],
+    [null, 'INCOMPLETE_PR_LIST'],
+    [[], null],
+  ]) {
+    const f = trialFixture();
+    const api = async (path, options) => {
+      if (path.endsWith('/pulls?state=open&per_page=100&page=1')) {
+        return [
+          f.data.pr,
+          ...Array.from({ length: 99 }, (_, i) => ({ number: 100 + i, head: { sha: TREE } })),
+        ];
+      }
+      if (path.endsWith('/pulls?state=open&per_page=100&page=2')) return lastPage;
+      return f.api(path, options);
+    };
+    const result = reportCiTrial(api, policy, f.event, f.env);
+    if (code) await assert.rejects(result, error(code));
+    else assert.equal((await result).state, 'success');
+  }
+});
+
+test('the trial cannot authorize a merge or be used with apply', async () => {
+  for (const modes of [
+    ['--verify-trial', '--apply'],
+    ['--apply', '--verify-trial'],
+  ]) {
+    assert.throws(
+      () => parseMergeArguments(['--pr', '7', '--head', HEAD, ...modes]),
+      error('INVALID_ARGUMENTS'),
+    );
+  }
+  const f = trialFixture();
+  f.data.statuses = [f.trialStatus];
+  await assert.rejects(
+    mergeReviewedPr(f.api, policy, { ...expected, apply: true }),
+    error('UNTRUSTED_POLICY_STATUS'),
+  );
+  assert.ok(f.calls.every((c) => c.method === 'GET'));
+});
 
 test('policy rejects malformed identities, repositories, SHA and limits', () => {
   for (const changed of [
