@@ -75,6 +75,7 @@ function assertFailsClosed(input: string, expected?: ExpectedKey): void {
       (error as { constructor?: { name?: string } } | null)?.constructor?.name ?? typeof error;
     throw new Error(
       `deserialize threw a non-PqcError (${name}: ${String(error)}) for input ${JSON.stringify(input)}`,
+      { cause: error },
     );
   }
   // It returned: the key must be structurally valid and mutually consistent...
