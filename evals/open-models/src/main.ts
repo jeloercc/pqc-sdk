@@ -48,6 +48,7 @@ async function preflight(model: BaseChatModel): Promise<string | undefined> {
   } catch (error) {
     throw new Error(
       `endpoint preflight failed: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 }
