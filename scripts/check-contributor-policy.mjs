@@ -354,20 +354,29 @@ export async function runPullRequestGuard(api, policy, event, { sourceSha, runId
     'UNTRUSTED_CONTEXT',
   );
   const expected = { number: event.number, head: pr.head.sha, base: sourceSha };
-  const path = `repos/${policy.repository}/statuses/${expected.head}`;
+  return reportAttribution(api, policy, {
+    head: expected.head,
+    context: policy.context,
+    target: `https://github.com/${policy.repository}/actions/runs/${runId}`,
+    inspect: () => inspectPullRequest(api, policy, expected),
+  });
+}
+
+export async function reportAttribution(api, policy, { head, context, target, inspect }) {
+  const path = `repos/${policy.repository}/statuses/${head}`;
   const status = (state, description) =>
     api(path, {
       method: 'POST',
       body: {
         state,
-        context: policy.context,
+        context,
         description,
-        target_url: `https://github.com/${policy.repository}/actions/runs/${runId}`,
+        target_url: target,
       },
     });
   try {
     await status('pending', 'Checking owner attribution');
-    const snapshot = await inspectPullRequest(api, policy, expected);
+    const snapshot = await inspect();
     await status('success', policyStatusDescription(snapshot.base, policyDigest(policy)));
     return {
       state: 'success',

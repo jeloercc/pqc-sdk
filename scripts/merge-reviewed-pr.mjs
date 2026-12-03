@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { inspectTrialIssuer, trialContext } from './ci-attribution.mjs';
 import {
   PolicyError,
   assertAssociatedCommit,
@@ -76,6 +77,15 @@ async function checkList(api, prefix, head) {
   throw new PolicyError('CHECKS_INCOMPLETE');
 }
 
+function requireAttributionStatus(status, policy, base) {
+  requirePolicy(
+    status?.state === 'success' &&
+      status.creator?.id === policy.statusCreatorId &&
+      status.description === policyStatusDescription(base, policyDigest(policy)),
+    'UNTRUSTED_POLICY_STATUS',
+  );
+}
+
 export async function assessMerge(api, policy, expected) {
   validatePolicy(policy);
   requirePolicy((await api('user')).id === policy.owner.id, 'MERGER_NOT_ALLOWED');
@@ -114,12 +124,7 @@ export async function assessMerge(api, policy, expected) {
     'CHECKS_NOT_SUCCESSFUL',
   );
   const status = latest.get(policy.context);
-  requirePolicy(
-    status?.state === 'success' &&
-      status.creator?.id === policy.statusCreatorId &&
-      status.description === policyStatusDescription(snapshot.base, policyDigest(policy)),
-    'UNTRUSTED_POLICY_STATUS',
-  );
+  requireAttributionStatus(status, policy, snapshot.base);
   const urlPrefix = `https://github.com/${policy.repository}/actions/runs/`;
   const runId =
     typeof status.target_url === 'string' && status.target_url.startsWith(urlPrefix)
@@ -205,7 +210,8 @@ export async function mergeReviewedPr(api, policy, expected) {
 export function parseMergeArguments(args) {
   const parsed = { apply: false };
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--apply' && !parsed.apply) parsed.apply = true;
+    if (args[i] === '--apply' && !parsed.apply && !parsed.trial) parsed.apply = true;
+    else if (args[i] === '--verify-trial' && !parsed.apply && !parsed.trial) parsed.trial = true;
     else if (args[i] === '--pr' && parsed.number === undefined && /^[1-9][0-9]*$/.test(args[i + 1]))
       parsed.number = Number(args[++i]);
     else if (
@@ -229,7 +235,21 @@ export async function runMergeCli(args, { api = createGhClient(), readFile = rea
     JSON.parse(readFile(new URL('./contributor-policy.json', import.meta.url), 'utf8')),
   );
   const pr = await api(`repos/${policy.repository}/pulls/${parsed.number}`);
-  return mergeReviewedPr(api, policy, { ...parsed, base: pr.base?.sha });
+  const expected = { ...parsed, base: pr.base?.sha };
+  if (parsed.trial) {
+    const statuses = await statusList(api, `repos/${policy.repository}`, expected.head);
+    const status = statuses.find((s) => s.context === trialContext(policy));
+    requireAttributionStatus(status, policy, expected.base);
+    requirePolicy(!status.sha || status.sha === expected.head, 'HEAD_CHANGED');
+    const { number, head, base, tree } = await inspectTrialIssuer(
+      api,
+      policy,
+      status.target_url,
+      expected,
+    );
+    return { state: 'trial-verified', number, head, base, tree };
+  }
+  return mergeReviewedPr(api, policy, expected);
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
