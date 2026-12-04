@@ -15,7 +15,8 @@ day one does.
 NIST standardized the answer in August 2024: **FIPS 203 (ML-KEM)** for key
 exchange, **FIPS 204 (ML-DSA)** and **FIPS 205 (SLH-DSA)** for signatures. This
 SDK implements **FIPS 203 (ML-KEM-768)** and **FIPS 204 (ML-DSA-65)** today;
-SLH-DSA (FIPS 205) is on the roadmap, not yet implemented.
+SLH-DSA (FIPS 205) is not implemented; the scope decision behind that is recorded,
+and was reopened on 2026-12-03, in the [FIPS 205 matrix](/compliance/fips-205).
 
 ## The deadlines
 
