@@ -108,7 +108,7 @@ describe('SLH-DSA-SHA2-128s (FIPS 205, opt-in)', { timeout: SLH_DSA_TIMEOUT_MS }
     const real = globalThis.crypto;
     vi.stubGlobal('crypto', {
       subtle: real.subtle,
-      getRandomValues: (target: Uint8Array) => {
+      getRandomValues: (target: Uint8Array<ArrayBuffer>) => {
         real.getRandomValues(target);
         drawn.push(target);
         return target;
