@@ -30,6 +30,11 @@ export interface GenerateOptions<A extends Algorithm = Algorithm> {
    * (AES-128 equivalent) and emits a console warning at key-generation time.
    * `'ml-dsa-87'` is category 5 (AES-256 equivalent) and produces larger
    * signatures (4627 bytes vs 3309 for ml-dsa-65).
+   *
+   * `'slh-dsa-sha2-128s'` (FIPS 205, category 1) is an explicit opt-in for
+   * callers who want a signature whose security does not rest on lattice
+   * assumptions. It costs 7856-byte signatures and signing on the order of
+   * seconds in JavaScript; verification stays in milliseconds.
    */
   readonly algorithm?: A;
 }

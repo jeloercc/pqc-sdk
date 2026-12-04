@@ -10,8 +10,16 @@
  */
 export type KemAlgorithm = 'ml-kem-512' | 'ml-kem-768' | 'ml-kem-1024' | 'x-wing';
 
-/** Digital signature algorithm. */
-export type SignatureAlgorithm = 'ml-dsa-44' | 'ml-dsa-65' | 'ml-dsa-87';
+/**
+ * Digital signature algorithm.
+ *
+ * - `ml-dsa-44`, `ml-dsa-65`, `ml-dsa-87` — FIPS 204 ML-DSA (lattice-based);
+ *   `ml-dsa-65` is the recommended choice.
+ * - `slh-dsa-sha2-128s` — FIPS 205 SLH-DSA (hash-based), opt-in only. Its
+ *   security rests on SHA-256 alone, not on lattice assumptions; the cost is
+ *   7856-byte signatures and signing that takes seconds in JavaScript.
+ */
+export type SignatureAlgorithm = 'ml-dsa-44' | 'ml-dsa-65' | 'ml-dsa-87' | 'slh-dsa-sha2-128s';
 
 /** Algorithms supported by the SDK. */
 export type Algorithm = KemAlgorithm | SignatureAlgorithm;

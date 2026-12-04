@@ -269,6 +269,7 @@ Signatures
   ml-dsa-44       FIPS 204 §5 (security category 2)
   ml-dsa-65       FIPS 204 §5 (security category 3)   ← recommended
   ml-dsa-87       FIPS 204 §5 (security category 5)
+  slh-dsa-sha2-128s  FIPS 205 (security category 1)  ← opt-in, hash-based
 ```
 
 **Why X-Wing by default?** A break in either the classical (X25519) or

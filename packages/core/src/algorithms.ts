@@ -1,4 +1,5 @@
 import { isBytes } from '@noble/hashes/utils.js';
+import { slh_dsa_sha2_128s } from '@noble/post-quantum/slh-dsa.js';
 
 import { PqcError, truncateForError } from './errors.js';
 // ML-KEM and ML-DSA resolve to vendored copies of @noble/post-quantum 0.7.1, not to the npm
@@ -16,7 +17,8 @@ import { PqcError, truncateForError } from './errors.js';
 // reconstructs @noble/post-quantum/hybrid.js's own `ml_kem768_x25519` preset with the
 // vendored `ml_kem768` substituted for its npm-internal one — see that file for why the
 // combiner itself (`combineKEMS`/`expandSeedXof`/`_ecdhKem`) did not need vendoring.
-// SLH-DSA still resolves against the npm package (not yet implemented by this SDK). See
+// SLH-DSA (opt-in `slh-dsa-sha2-128s`) resolves against the npm package, unmodified: no
+// FIPS 205 correction has been identified that would require vendoring it. See
 // packages/core/src/vendor/ml-kem/NOTICE.md for provenance and the re-vendoring procedure,
 // and docs/compliance/FIPS-203-MATRIX.md §1.3 / FIPS-204-MATRIX.md §1.3 for why it matters.
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from './vendor/ml-dsa/ml-dsa.js';
@@ -55,7 +57,8 @@ export interface KemSpec extends AlgorithmSpec {
 
 /**
  * Structural signer surface shared by `@noble` ML-DSA implementations
- * (`ml_dsa44`, `ml_dsa65`, `ml_dsa87`). Mirrors {@link NobleKem}'s role on the
+ * (`ml_dsa44`, `ml_dsa65`, `ml_dsa87`) and SLH-DSA (`slh_dsa_sha2_128s`).
+ * Mirrors {@link NobleKem}'s role on the
  * KEM side — declares only the methods the SDK actually calls.
  */
 export interface NobleSigner {
@@ -76,6 +79,12 @@ export interface NobleSigner {
 export interface SignerSpec extends AlgorithmSpec {
   readonly kind: 'signer';
   readonly signatureLength: number;
+  /**
+   * Bytes of fresh randomness `sign` draws per signature for hedged signing:
+   * `rnd` (32 bytes, FIPS 204 Algorithm 2) for ML-DSA, `addrnd` (n bytes,
+   * FIPS 205 Algorithm 22) for SLH-DSA.
+   */
+  readonly signingRandomnessLength: number;
   readonly signer: NobleSigner;
 }
 
@@ -139,6 +148,7 @@ export const SIGNATURE_ALGORITHMS: Record<SignatureAlgorithm, SignerSpec> = {
     publicKeyLength: 1312,
     secretKeyLength: 2560,
     signatureLength: 2420,
+    signingRandomnessLength: 32,
   },
   'ml-dsa-65': {
     kind: 'signer',
@@ -147,6 +157,7 @@ export const SIGNATURE_ALGORITHMS: Record<SignatureAlgorithm, SignerSpec> = {
     publicKeyLength: 1952,
     secretKeyLength: 4032,
     signatureLength: 3309,
+    signingRandomnessLength: 32,
   },
   'ml-dsa-87': {
     kind: 'signer',
@@ -155,6 +166,19 @@ export const SIGNATURE_ALGORITHMS: Record<SignatureAlgorithm, SignerSpec> = {
     publicKeyLength: 2592,
     secretKeyLength: 4896,
     signatureLength: 4627,
+    signingRandomnessLength: 32,
+  },
+  // SLH-DSA-SHA2-128s: FIPS 205 Table 2 (n = 16, security category 1). Opt-in only, never
+  // a default. The seed is SK.seed || SK.prf || PK.seed (3n bytes, FIPS 205 Algorithm 21);
+  // the secret key embeds the public key (SK.seed || SK.prf || PK.seed || PK.root).
+  'slh-dsa-sha2-128s': {
+    kind: 'signer',
+    signer: slh_dsa_sha2_128s,
+    seedLength: 48,
+    publicKeyLength: 32,
+    secretKeyLength: 64,
+    signatureLength: 7856,
+    signingRandomnessLength: 16,
   },
 };
 
