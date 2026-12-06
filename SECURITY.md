@@ -47,25 +47,28 @@ AES-256-GCM from [`@noble/ciphers`](https://github.com/paulmillr/noble-ciphers),
 X25519 from `@noble/curves` and hashing from `@noble/hashes` (all used as
 published). Vulnerabilities in those should be reported to their maintainers.
 
-**Not implemented (scope decision, reopened 2026-12-03):** SLH-DSA
-(FIPS 205). Recorded with dates and reasoning in
+**SLH-DSA (FIPS 205): one parameter set, opt-in only.** SLH-DSA-SHA2-128s
+(`slh-dsa-sha2-128s`) is available when a caller asks for it by name; no
+default changes, and the other 11 FIPS 205 parameter sets are not
+implemented. It gives signatures a hash-based alternative to ML-DSA: every
+signature this SDK produced before depended on ML-DSA alone, while the
+2026-12-02 ONCD/NSA/CISA joint statement calls for an expedited post-quantum
+transition and public reports describe a theoretical quantum algorithm against
+structured-lattice problems (no practical effect today; not assessed in this
+repository). The primitive is `slh_dsa_sha2_128s` from `@noble/post-quantum`
+0.7.1, **used unmodified** — defects in it belong upstream, while how this SDK
+wraps it (key handling, hedged `addrnd` sampling, context checks, error
+mapping) is in scope here. Costs: a 7,856-byte signature versus 3,309 bytes
+for ML-DSA-65, and signing that takes seconds in pure JS; verification is in
+the same order of magnitude as ML-DSA-65. It is **not** in `FIPS_ALGORITHMS`:
+the rows of
 [`docs/compliance/FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md)
-§1.3. The original 2026-09-09 decision rested on three factors. Signature size
-still holds: 7,856 bytes for SLH-DSA-128s up to 49,856 bytes for
-SLH-DSA-256f, versus 3,309 bytes for ML-DSA-65 (2.4×–15× larger, FIPS 205
-Table 2). Performance has been corrected: in pure JS the cost is in
-**signing** (seconds for the small-signature sets), while verification is in
-the same order of magnitude as ML-DSA-65. Use-case fit no longer supports
-indefinite exclusion: every signature this SDK produces depends on ML-DSA
-alone, with no non-lattice alternative, while the 2026-12-02 ONCD/NSA/CISA
-joint statement calls for an expedited post-quantum transition and public
-reports describe a theoretical quantum algorithm against structured-lattice
-problems (no practical effect today; not assessed in this repository). An
-explicit opt-in SLH-DSA-SHA2-128s, with no default change, is under
-consideration. Until then, **ML-DSA-65 is the recommended signature
-algorithm**, and a consumer with a genuine SLH-DSA requirement likely needs a
-CMVP-validated module rather than a self-assessed JS library — see the threat
-model below for what "self-assessed" means in this repo.
+that bear on it are `NOT EVALUATED`, so no FIPS 205 conformance is claimed;
+§1.3 there records the history of the scope decision.
+**ML-DSA-65 remains the recommended signature algorithm**, and a consumer with
+a regulatory SLH-DSA requirement likely needs a CMVP-validated module rather
+than a self-assessed JS library — see the threat model below for what
+"self-assessed" means in this repo.
 
 ## Threat model: known limits
 
