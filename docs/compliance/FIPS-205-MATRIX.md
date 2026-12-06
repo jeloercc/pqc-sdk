@@ -6,7 +6,8 @@
 **Primitive provider:** `@noble/post-quantum@0.7.1` (exact pin) — exports all 12 parameter
 sets; the SDK registers **none** (see §1.3)
 **Assessment date:** 2026-09-08 (registry pass — Phase 1); 2026-09-09 (scope-decision
-recording — see §1.3, §4.3)
+recording — see §1.3, §4.3); 2026-12-03 (rationale re-check against `@pqc-sdk/core` @
+`0.12.2`, commit `105ba27` — decision reopened, see §1.3, §4.3)
 **Method:** normative registry only. Requirements were extracted from the standard and
 mapped to the code surface that would govern them. **No conformity determination was made.**
 Every row is `NOT APPLICABLE` because SLH-DSA is not implemented by this SDK — an
@@ -28,7 +29,8 @@ the `F205-` prefix.
 > from a complete list rather than from scratch. Nothing in this document should be read as
 > a claim about SLH-DSA support, in either direction. As of 2026-09-09, the absence itself
 > is a recorded scope decision (§1.3), not an unexamined gap — that changes the _reason_ on
-> every row below, not the row's status.
+> every row below, not the row's status. On 2026-12-03 that decision was reopened (§1.3);
+> no row status changed.
 
 Quotations are copied verbatim from the standard. Where a requirement is too long to quote
 whole, the operative fragment — the `shall`/`should` and its immediate context — is quoted
@@ -73,15 +75,15 @@ does not matter". Each row activates the moment SLH-DSA is registered.
 
 ### 1.3 Boundary of responsibility — SLH-DSA is not implemented
 
-Verified against the code, not assumed:
+Verified against the code, not assumed (re-checked 2026-12-03 at `0.12.2`, commit `105ba27`):
 
-| Surface                                    | State                                                                    |
-| ------------------------------------------ | ------------------------------------------------------------------------ |
-| `SignatureAlgorithm` (`types.ts:10`)       | `'ml-dsa-65'` only — no SLH-DSA member                                   |
-| `SIGNATURE_ALGORITHMS` (`algorithms.ts`)   | one entry, `ml-dsa-65`                                                   |
-| `SUPPORTED_ALGORITHMS` (`index.ts:63`)     | `['ml-kem-768', 'ml-dsa-65', 'x-wing']`                                  |
-| Import of `@noble/post-quantum/slh-dsa.js` | **none** anywhere in `packages/core/src` or `packages/cli/src`           |
-| Any `slh` / `sphincs` identifier           | **none**; the sole textual match is a prose comment at `algorithms.ts:8` |
+| Surface                                    | State                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------- |
+| `SignatureAlgorithm` (`types.ts:14`)       | `'ml-dsa-44' \| 'ml-dsa-65' \| 'ml-dsa-87'` — no SLH-DSA member           |
+| `SIGNATURE_ALGORITHMS` (`algorithms.ts`)   | three entries, `ml-dsa-44`, `ml-dsa-65`, `ml-dsa-87`                      |
+| `SUPPORTED_ALGORITHMS` (`index.ts:64`)     | ML-KEM-512/768/1024, ML-DSA-44/65/87 and `x-wing` — no SLH-DSA member     |
+| Import of `@noble/post-quantum/slh-dsa.js` | **none** anywhere in `packages/core/src` or `packages/cli/src`            |
+| Any `slh` / `sphincs` identifier           | **none**; the sole textual match is a prose comment at `algorithms.ts:19` |
 
 The SDK does not currently expose SLH-DSA. Provider availability alone does
 not make an algorithm part of the SDK's supported surface.
@@ -93,10 +95,14 @@ the provider is availability only, never conformance.** Registering a parameter 
 require its own row-by-row determination against this matrix, exactly as
 `FIPS-204-MATRIX.md` §3.1 requires for ML-DSA-44 and ML-DSA-87.
 
-Were SLH-DSA registered today it would be **Provider-scope**, like ML-DSA and unlike ML-KEM:
-`dist` imports `@noble/post-quantum` as an external runtime import, so consumers execute
-their own registry-resolved copy and no patch in this repository reaches it. Only the ML-KEM
-surface was vendored (`packages/core/src/vendor/ml-kem/`).
+Were SLH-DSA registered straight from the npm package it would be **Provider-scope**: `dist`
+imports `@noble/post-quantum` as an external runtime import, so consumers would execute
+their own registry-resolved copy and no patch in this repository would reach it. That is no
+longer how the other two algorithm families are wired — both ML-KEM
+(`packages/core/src/vendor/ml-kem/`) and ML-DSA (`packages/core/src/vendor/ml-dsa/`) are now
+vendored and modified, as `SECURITY.md` states — so Provider-scope is not a given for
+SLH-DSA either. Vendoring `slh-dsa.js` or importing it unmodified is a decision for the
+implementation phase (§4.2 item 6), not a fixed property of the algorithm.
 
 **Scope decision, recorded 2026-09-09.** Everything above establishes that SLH-DSA is
 absent from the code; this paragraph and the two after it record _why it stays that way_,
@@ -107,20 +113,41 @@ order that matters for a consumer deciding whether this SDK fits their case:
    PDF for this entry rather than carried over from memory): SLH-DSA signatures range from
    7,856 bytes (SLH-DSA-128s, security category 1) to 49,856 bytes (SLH-DSA-256f, category 5) — 2.4× to 15× the 3,309-byte ML-DSA-65 signature registered in
    `FIPS-204-MATRIX.md` §3.1.
-2. **Pure-JS performance cost.** SLH-DSA is built on SPHINCS+: WOTS+ one-time-signature
-   chains, a FORS few-time-signature forest, and a hypertree of Merkle trees, all
-   constructed from repeated hash-function calls — on the order of tens of thousands of
-   invocations per signing or verification operation, with no native acceleration in this
-   SDK or in `@noble/post-quantum`. ML-DSA's lattice arithmetic carries no equivalent
-   per-operation hash count; this is a structural property of the hash-based construction,
-   not an implementation shortfall either library could optimize away.
-3. **Use-case fit.** SLH-DSA's security rests on hash-function properties alone, making it
-   a structurally independent hedge against a cryptanalytic break in the lattice
-   assumptions ML-KEM and ML-DSA both rely on. That is exactly why NIST standardized it
-   alongside, not instead of, the lattice schemes — but the deployments that hedge is
-   built for (firmware signing, long-lived roots of trust, contexts where a multi-decade
-   signature lifetime justifies the size and speed cost) are not this SDK's target of
-   request/response and file-level encryption and signing in ordinary JS/TS services.
+2. **Pure-JS signing cost** (corrected 2026-12-03). SLH-DSA is built on SPHINCS+: WOTS+
+   one-time-signature chains, a FORS few-time-signature forest, and a hypertree of Merkle
+   trees, all constructed from repeated hash-function calls, with no native acceleration in
+   this SDK or in `@noble/post-quantum`. The cost falls on **signing**: the 2026-09-09
+   wording ("per signing or verification operation") overstated verification, which is in
+   the same order of magnitude as ML-DSA-65. Indicative single-run timings with the pinned
+   provider (`@noble/post-quantum@0.7.1`, Node 26.13, Intel Core i7-7700HQ, 1 KiB message):
+
+   | Algorithm         | Sign (ms) | Verify (ms) |
+   | ----------------- | --------- | ----------- |
+   | ML-DSA-65         | ≈ 7.5     | ≈ 1.9       |
+   | SLH-DSA-SHA2-128s | ≈ 2,360   | ≈ 2.7       |
+   | SLH-DSA-SHA2-128f | ≈ 113     | ≈ 7.2       |
+   | SLH-DSA-SHA2-192s | ≈ 4,840   | ≈ 4.4       |
+   | SLH-DSA-SHA2-256f | ≈ 556     | ≈ 12.0      |
+
+   The SHAKE parameter sets measured about 6× slower than their SHA2 counterparts with this
+   provider. These are not CI benchmark results and were not measured on Workers, Deno or
+   Hermes; a multi-second synchronous sign is the constraint to cost on those runtimes.
+
+3. **Use-case fit** (revised 2026-12-03). SLH-DSA's security rests on hash-function
+   properties alone, making it a structurally independent hedge against a cryptanalytic
+   break in the lattice assumptions ML-KEM and ML-DSA both rely on. That is exactly why NIST
+   standardized it alongside, not instead of, the lattice schemes. The 2026-09-09 entry
+   treated that hedge as relevant only to firmware signing and long-lived roots of trust.
+   That premise no longer holds as written: on 2026-12-02 the ONCD, NSA and CISA issued a
+   joint statement calling for an expedited transition to post-quantum cryptography, and
+   public reports the same week describe a theoretical quantum algorithm against
+   structured-lattice problems of the kind ML-KEM and ML-DSA rely on. Those reports state no
+   practical effect today, and this repository has not assessed the underlying work.
+   What they do expose is an asymmetry in this SDK: encryption defaults to the X-Wing hybrid,
+   but **every signature this SDK produces depends on ML-DSA alone** — there is no
+   hash-based or classical alternative to fall back on. (A classical component would not
+   hedge a _quantum_ lattice attack in any case: an adversary able to run one can also
+   break X25519/Ed25519 with Shor's algorithm. Only a hash-based scheme hedges that case.)
 
 **ML-DSA-65 is the recommended signature algorithm in this SDK.** A consumer with a
 genuine SLH-DSA requirement — a long-lived root of trust, or a regulatory mandate naming
@@ -137,6 +164,16 @@ conditions in §4.2 are the complete, unchanged starting point for reopening it:
 matrix's applicability registry was built precisely so that adding SLH-DSA later starts
 from a complete list rather than from scratch, and today's decision does not shorten that
 list or make it stale.
+
+**Reopened, 2026-12-03.** Factor 1 (size) stands. Factor 2 is corrected above: the
+performance cost is a signing cost, not a verification cost. Factor 3 no longer supports
+indefinite exclusion. The decision is therefore reopened rather than reaffirmed. The
+direction under consideration is a narrow, explicit opt-in — a single SHA2 small-signature
+set (SLH-DSA-SHA2-128s) for signatures that must stay verifiable for years, where signing is
+rare and verification frequent — with ML-DSA-65 remaining the recommended general-purpose
+signature algorithm and no change to any default. Until a parameter set is registered,
+nothing in this matrix changes status: all 21 rows remain `NOT APPLICABLE`, and §4.2 is the
+work any registration must complete first.
 
 ### 1.4 Structural differences from FIPS 203 and FIPS 204
 
@@ -388,18 +425,19 @@ signature) and `f` (fast) variants.
 The provider covers Table 2 **exactly** — 12 of 12, with no extras and no omissions.
 The SDK registers **0 of 12**.
 
-Two structural blockers a later phase will hit, both already recorded for ML-DSA in
-`FIPS-204-MATRIX.md` §3.1 and unchanged since:
+The two structural blockers this section recorded on 2026-09-08 have since been removed by
+the ML-DSA-44/87 work (re-checked 2026-12-03):
 
-- `types.ts:10` declares `SignatureAlgorithm = 'ml-dsa-65'`, a closed single-member union.
-- `algorithms.ts:45` types `SignerSpec.signer` as `typeof ml_dsa65` — a **concrete** type,
-  not a structural interface. ML-KEM has `NobleKem` for this purpose; the signature side has
-  no equivalent. Registering any second signer — ML-DSA-44, ML-DSA-87 or any SLH-DSA set —
-  requires that refactor first.
+- `types.ts:14` now declares `SignatureAlgorithm = 'ml-dsa-44' | 'ml-dsa-65' | 'ml-dsa-87'`,
+  an open multi-member union rather than the single-member `'ml-dsa-65'`.
+- `SignerSpec.signer` (`algorithms.ts:79`) is now typed by the structural `NobleSigner`
+  interface (`algorithms.ts:61`), the signature-side counterpart of `NobleKem`, rather than
+  the concrete `typeof ml_dsa65`. Registering an SLH-DSA set no longer requires a type
+  refactor first; it requires the provider's `sign`/`verify` to satisfy that interface.
 
 The signature sizes are also an integration consideration rather than a conformance one, and
 are noted so a later phase costs them deliberately: at 7 856–49 856 bytes, SLH-DSA signatures
-are 2× to 15× the 3 309-byte ML-DSA-65 signature.
+are 2.4× to 15× the 3 309-byte ML-DSA-65 signature.
 
 ---
 
@@ -417,8 +455,9 @@ Every row is `NOT APPLICABLE` for one reason: **SLH-DSA is not implemented by th
 judgement, and it is uniform across the table rather than row-specific. As of 2026-09-09,
 that reason is a recorded scope decision — signature size, pure-JS performance cost, and
 use-case fit, all detailed in §1.3 — not merely an unimplemented roadmap item; ML-DSA-65
-is the recommended signature algorithm, and the decision is reopenable on a concrete use
-case (§4.2).
+is the recommended signature algorithm. On 2026-12-03 the decision was reopened (§1.3):
+the performance factor was corrected and the use-case factor no longer supports indefinite
+exclusion. No row status changed; §4.2 governs any registration.
 
 ### 4.1 What this document does not say
 
@@ -438,8 +477,10 @@ complete, unchanged technical starting point for an implementation phase, and it
 consumer's concrete use case would trigger working through — reopening the decision does
 not skip these steps or shorten this list.
 
-1. Refactor `SignerSpec.signer` from `typeof ml_dsa65` to a structural interface before
-   registering any SLH-DSA parameter set (§3.11).
+1. ~~Refactor `SignerSpec.signer` from `typeof ml_dsa65` to a structural interface before
+   registering any SLH-DSA parameter set (§3.11).~~ **Done** — `NobleSigner`
+   (`algorithms.ts:61`), re-checked 2026-12-03. Confirm the provider's SLH-DSA
+   `sign`/`verify` options (`context`, `extraEntropy`) satisfy it before registering a set.
 2. Decide which of the 12 sets to expose. Availability in the provider is not conformance;
    each set needs its own pass over this matrix.
 3. Read `slh-dsa.js` before assigning any status — especially F205-06 (§3.4) and F205-03
@@ -447,12 +488,16 @@ not skip these steps or shorten this list.
 4. Treat F205-13 and F205-14 as separate rows: signing returns `⊥`, verification returns
    `false` (§3.8).
 5. Do not assume the `RBG_FAILURE` work covers SLH-DSA keygen or signing (§3.7).
-6. Carry the §1.3 boundary into every conclusion: SLH-DSA would be **Provider-scope**, since
-   `ml-dsa.js` and `slh-dsa.js` are not vendored as `ml-kem.ts` is.
+6. Decide the §1.3 boundary explicitly and carry it into every conclusion: imported
+   unmodified from the npm package, SLH-DSA is **Provider-scope**; vendored into
+   `packages/core/src/vendor/` like `ml-kem.ts` and `ml-dsa.ts`, it is in repository scope and
+   correctable here. (Corrected 2026-12-03: this item previously stated that `ml-dsa.js` was
+   not vendored; it now is.)
 
 ### 4.3 Change log
 
-| Date       | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-09-08 | Registry pass (Phase 1). 21 rows registered from FIPS 205; all NOT APPLICABLE, SLH-DSA being unimplemented. Provider exports all 12 Table 2 parameter sets; the SDK registers none. No code changed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| 2026-09-09 | Scope-decision recording (documentation only, no code changed, no row status changed). §1.3 now records SLH-DSA's absence as a deliberate decision — signature size (7,856–49,856 bytes per Table 2 vs. 3,309 bytes for ML-DSA-65, re-verified against the published PDF), pure-JS performance cost (SPHINCS+'s tens-of-thousands-of-hash-invocations path, no native acceleration available), and use-case fit (a hedge against a lattice cryptanalytic break, aimed at firmware signing and long-lived roots of trust, not this SDK's request/response and file-level target) — rather than an unexamined gap. ML-DSA-65 recorded as the recommended signature algorithm; consumers with a genuine SLH-DSA requirement pointed toward a CMVP-validated module. Same reasoning added to `README.md` and `SECURITY.md`. Explicitly reopenable: §4.2's entry conditions are unchanged and are what a concrete use case would trigger working through. All 21 rows remain NOT APPLICABLE. |
+| Date       | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-09-08 | Registry pass (Phase 1). 21 rows registered from FIPS 205; all NOT APPLICABLE, SLH-DSA being unimplemented. Provider exports all 12 Table 2 parameter sets; the SDK registers none. No code changed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 2026-09-09 | Scope-decision recording (documentation only, no code changed, no row status changed). §1.3 now records SLH-DSA's absence as a deliberate decision — signature size (7,856–49,856 bytes per Table 2 vs. 3,309 bytes for ML-DSA-65, re-verified against the published PDF), pure-JS performance cost (SPHINCS+'s tens-of-thousands-of-hash-invocations path, no native acceleration available), and use-case fit (a hedge against a lattice cryptanalytic break, aimed at firmware signing and long-lived roots of trust, not this SDK's request/response and file-level target) — rather than an unexamined gap. ML-DSA-65 recorded as the recommended signature algorithm; consumers with a genuine SLH-DSA requirement pointed toward a CMVP-validated module. Same reasoning added to `README.md` and `SECURITY.md`. Explicitly reopenable: §4.2's entry conditions are unchanged and are what a concrete use case would trigger working through. All 21 rows remain NOT APPLICABLE.                                |
+| 2026-12-03 | Rationale re-check and reopening (documentation only, no code changed, no row status changed), against `0.12.2` @ `105ba27`. §1.3 surface table refreshed (three ML-DSA sets registered; `SUPPORTED_ALGORITHMS` and comment line numbers updated). §1.3 scope boundary corrected: ML-DSA is now vendored, so SLH-DSA's Provider-scope status is a choice, not a given. Factor 2 corrected: the cost is in signing, not verification; indicative timings added. Factor 3 revised in light of the 2026-12-02 ONCD/NSA/CISA joint statement and public reports of a theoretical quantum algorithm against structured-lattice problems, and of the SDK's signature-only lack of a non-lattice alternative. Decision reopened; direction under consideration is an explicit opt-in SLH-DSA-SHA2-128s with no default change. §3.11 blockers marked resolved (`NobleSigner`, multi-member `SignatureAlgorithm`); size ratio corrected to 2.4×. §4.2 item 1 marked done; item 6 corrected. All 21 rows remain NOT APPLICABLE. |
