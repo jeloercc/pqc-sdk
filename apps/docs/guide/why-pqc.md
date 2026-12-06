@@ -14,9 +14,12 @@ day one does.
 
 NIST standardized the answer in August 2024: **FIPS 203 (ML-KEM)** for key
 exchange, **FIPS 204 (ML-DSA)** and **FIPS 205 (SLH-DSA)** for signatures. This
-SDK implements **FIPS 203 (ML-KEM-768)** and **FIPS 204 (ML-DSA-65)** today;
-SLH-DSA (FIPS 205) is not implemented; the scope decision behind that is recorded,
-and was reopened on 2026-12-03, in the [FIPS 205 matrix](/compliance/fips-205).
+SDK implements **FIPS 203 (ML-KEM-512/768/1024)** and **FIPS 204
+(ML-DSA-44/65/87)**, plus **SLH-DSA-SHA2-128s (FIPS 205)** as an explicit opt-in:
+a hash-based signature for callers who want one that does not depend on
+ML-DSA. Defaults are unchanged (X-Wing for encryption, ML-DSA-65 recommended for
+signatures), and the SLH-DSA rows of the [FIPS 205 matrix](/compliance/fips-205)
+are not yet evaluated, so no FIPS 205 conformance is claimed.
 
 ## The deadlines
 

@@ -68,6 +68,7 @@ export const SUPPORTED_ALGORITHMS = [
   'ml-dsa-44',
   'ml-dsa-65',
   'ml-dsa-87',
+  'slh-dsa-sha2-128s',
   'x-wing',
 ] as const;
 
@@ -76,6 +77,10 @@ export type SupportedAlgorithm = (typeof SUPPORTED_ALGORITHMS)[number];
 /**
  * Algorithms standardized by NIST (FIPS 203 and FIPS 204). These are the
  * only entries that may be cited as FIPS-conformant in compliance claims.
+ *
+ * `slh-dsa-sha2-128s` is a FIPS 205 parameter set, but it is **not** listed
+ * here: its FIPS 205 conformance matrix rows are not yet evaluated (see
+ * `docs/compliance/FIPS-205-MATRIX.md`), so it carries no conformance claim.
  *
  * `x-wing` (X25519 + ML-KEM-768, draft-connolly-cfrg-xwing-kem-10) is a
  * CFRG Internet-Draft construction, **not** a FIPS 203 algorithm. It is not

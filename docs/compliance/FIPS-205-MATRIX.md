@@ -4,14 +4,17 @@
 **Normative document:** FIPS 205, _Stateless Hash-Based Digital Signature Standard_
 (NIST, 13 August 2024)
 **Primitive provider:** `@noble/post-quantum@0.7.1` (exact pin) — exports all 12 parameter
-sets; the SDK registers **none** (see §1.3)
+sets; the SDK registers **one**, `slh_dsa_sha2_128s`, imported unmodified (see §1.3)
 **Assessment date:** 2026-09-08 (registry pass — Phase 1); 2026-09-09 (scope-decision
 recording — see §1.3, §4.3); 2026-12-03 (rationale re-check against `@pqc-sdk/core` @
-`0.12.2`, commit `105ba27` — decision reopened, see §1.3, §4.3)
+`0.12.2`, commit `105ba27` — decision reopened, see §1.3, §4.3); 2026-12-05 (applicability
+update for the opt-in registration of `slh-dsa-sha2-128s`, commit `46596b5` — see §1.3, §4.3)
 **Method:** normative registry only. Requirements were extracted from the standard and
-mapped to the code surface that would govern them. **No conformity determination was made.**
-Every row is `NOT APPLICABLE` because SLH-DSA is not implemented by this SDK — an
-_applicability_ finding, verified against the code, not a conformity one.
+mapped to the code surface that governs them. **No conformity determination was made.**
+Since 2026-12-05 one parameter set, SLH-DSA-SHA2-128s, is registered as an explicit opt-in.
+The 18 rows that bear on it are `NOT EVALUATED`: applicable, with no determination attempted
+yet. The 3 HashSLH-DSA rows stay `NOT APPLICABLE` because the SDK exposes the pure variant
+only. Both are _applicability_ findings, verified against the code, not conformity ones.
 
 ---
 
@@ -24,13 +27,12 @@ columns, the same status vocabulary, and the same evidence discipline. Row ident
 the `F205-` prefix.
 
 > **Read this before the table.** Unlike the ML-KEM and ML-DSA matrices, **no row here has a
-> conformity state, because there is no SLH-DSA implementation to assess.** The requirements
-> are registered so that the coverage boundary is explicit and so that adding SLH-DSA starts
-> from a complete list rather than from scratch. Nothing in this document should be read as
-> a claim about SLH-DSA support, in either direction. As of 2026-09-09, the absence itself
-> is a recorded scope decision (§1.3), not an unexamined gap — that changes the _reason_ on
-> every row below, not the row's status. On 2026-12-03 that decision was reopened (§1.3);
-> no row status changed.
+> conformity state.** Until 2026-12-05 there was no SLH-DSA implementation to assess; since
+> then one parameter set, SLH-DSA-SHA2-128s, is registered as an explicit opt-in, and the
+> rows that bear on it are `NOT EVALUATED` — applicable, not yet assessed. Passing NIST ACVP
+> known-answer tests is not a determination under this matrix. Nothing in this document
+> should be read as a claim of FIPS 205 conformance, in either direction. The scope decision
+> recorded on 2026-09-09 and reopened on 2026-12-03 is kept in §1.3 for its history.
 
 Quotations are copied verbatim from the standard. Where a requirement is too long to quote
 whole, the operative fragment — the `shall`/`should` and its immediate context — is quoted
@@ -66,27 +68,32 @@ Identical to `FIPS-204-MATRIX.md` §1.2:
 | **NOT EVALUATED**          | Applicable, but no determination has been attempted yet.                                                                        |
 | **NOT APPLICABLE**         | Requirement addresses a construct this SDK does not implement or expose.                                                        |
 
-Every row here is `NOT APPLICABLE`, on the last definition. This is the same treatment given
-to the HashML-DSA rows in `FIPS-204-MATRIX.md` §3.9, applied to an entire algorithm rather
-than one variant of one.
+Until 2026-12-05 every row here was `NOT APPLICABLE`, on the last definition. Since the
+opt-in registration of SLH-DSA-SHA2-128s, the 18 rows that bear on that parameter set are
+`NOT EVALUATED`. The 3 HashSLH-DSA rows (F205-16 … F205-18) stay `NOT APPLICABLE`, the same
+treatment given to the HashML-DSA rows in `FIPS-204-MATRIX.md` §3.9: the SDK exposes the
+pure variant only.
 
-`NOT APPLICABLE` here means "there is nothing to conform to yet", **not** "this requirement
-does not matter". Each row activates the moment SLH-DSA is registered.
+`NOT EVALUATED` here means "applicable, and no determination has been attempted yet", **not**
+"conforming". Passing the NIST ACVP known-answer tests does not settle any row: the
+floating-point findings in the other two matrices passed their KATs the entire time.
 
-### 1.3 Boundary of responsibility — SLH-DSA is not implemented
+### 1.3 Boundary of responsibility — one opt-in parameter set
 
-Verified against the code, not assumed (re-checked 2026-12-03 at `0.12.2`, commit `105ba27`):
+Verified against the code, not assumed (re-checked 2026-12-05 at commit `46596b5`):
 
-| Surface                                    | State                                                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------- |
-| `SignatureAlgorithm` (`types.ts:14`)       | `'ml-dsa-44' \| 'ml-dsa-65' \| 'ml-dsa-87'` — no SLH-DSA member           |
-| `SIGNATURE_ALGORITHMS` (`algorithms.ts`)   | three entries, `ml-dsa-44`, `ml-dsa-65`, `ml-dsa-87`                      |
-| `SUPPORTED_ALGORITHMS` (`index.ts:64`)     | ML-KEM-512/768/1024, ML-DSA-44/65/87 and `x-wing` — no SLH-DSA member     |
-| Import of `@noble/post-quantum/slh-dsa.js` | **none** anywhere in `packages/core/src` or `packages/cli/src`            |
-| Any `slh` / `sphincs` identifier           | **none**; the sole textual match is a prose comment at `algorithms.ts:19` |
+| Surface                                    | State                                                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `SignatureAlgorithm` (`types.ts:22`)       | `'ml-dsa-44' \| 'ml-dsa-65' \| 'ml-dsa-87' \| 'slh-dsa-sha2-128s'`                                      |
+| `SIGNATURE_ALGORITHMS` (`algorithms.ts`)   | four entries; `slh-dsa-sha2-128s` at `algorithms.ts:174`                                                |
+| `SUPPORTED_ALGORITHMS` (`index.ts:64`)     | includes `slh-dsa-sha2-128s` (`index.ts:71`)                                                            |
+| `FIPS_ALGORITHMS` (`index.ts:100`)         | ML-KEM and ML-DSA only — `slh-dsa-sha2-128s` deliberately **not** listed (rows not evaluated)           |
+| Import of `@noble/post-quantum/slh-dsa.js` | `slh_dsa_sha2_128s` only, unmodified (`algorithms.ts:2`); no other parameter set, no `.prehash()`       |
+| Default algorithm                          | unchanged — `pqc.keys.generate()` returns X-Wing; `ml-dsa-65` remains the recommended signing algorithm |
 
-The SDK does not currently expose SLH-DSA. Provider availability alone does
-not make an algorithm part of the SDK's supported surface.
+The SDK exposes SLH-DSA-SHA2-128s only when a caller asks for it by name. Provider
+availability alone still does not make any of the other 11 parameter sets part of the
+SDK's supported surface.
 
 **The provider, by contrast, implements SLH-DSA completely** — all 12 parameter sets of
 Table 2, plus `.prehash()` on each (§3.9). That asymmetry is the single most important fact
@@ -95,14 +102,14 @@ the provider is availability only, never conformance.** Registering a parameter 
 require its own row-by-row determination against this matrix, exactly as
 `FIPS-204-MATRIX.md` §3.1 requires for ML-DSA-44 and ML-DSA-87.
 
-Were SLH-DSA registered straight from the npm package it would be **Provider-scope**: `dist`
-imports `@noble/post-quantum` as an external runtime import, so consumers would execute
-their own registry-resolved copy and no patch in this repository would reach it. That is no
-longer how the other two algorithm families are wired — both ML-KEM
-(`packages/core/src/vendor/ml-kem/`) and ML-DSA (`packages/core/src/vendor/ml-dsa/`) are now
-vendored and modified, as `SECURITY.md` states — so Provider-scope is not a given for
-SLH-DSA either. Vendoring `slh-dsa.js` or importing it unmodified is a decision for the
-implementation phase (§4.2 item 6), not a fixed property of the algorithm.
+SLH-DSA-SHA2-128s is registered straight from the npm package, so it is **Provider-scope**:
+`dist` imports `@noble/post-quantum` as an external runtime import, consumers execute their
+own registry-resolved copy, and no patch in this repository would reach it. That differs
+from the other two algorithm families — both ML-KEM (`packages/core/src/vendor/ml-kem/`) and
+ML-DSA (`packages/core/src/vendor/ml-dsa/`) are vendored and modified, as `SECURITY.md`
+states. The choice is recorded at `algorithms.ts:20`: no FIPS 205 correction has been
+identified that would require vendoring. If evaluating a row finds one, vendoring becomes
+the way to make it correctable here (§4.2 item 6).
 
 **Scope decision, recorded 2026-09-09.** Everything above establishes that SLH-DSA is
 absent from the code; this paragraph and the two after it record _why it stays that way_,
@@ -175,6 +182,16 @@ signature algorithm and no change to any default. Until a parameter set is regis
 nothing in this matrix changes status: all 21 rows remain `NOT APPLICABLE`, and §4.2 is the
 work any registration must complete first.
 
+**Registered as an opt-in, 2026-12-05.** SLH-DSA-SHA2-128s is now registered
+(`slh-dsa-sha2-128s`, commit `46596b5`) exactly in the direction above: an explicit opt-in,
+no default change, `ml-dsa-65` still the recommended signature algorithm. Signing is hedged —
+a fresh 16-byte `addrnd` per signature, drawn through the same RBG boundary that reports
+`RBG_FAILURE` (`sign.ts:112`). Known-answer tests use one SHA2-128s group each from the pinned
+NIST ACVP-Server keyGen, sigVer and hedged sigGen public samples. That is assurance evidence,
+not a determination: the 18 rows bearing on this set move from `NOT APPLICABLE` to
+`NOT EVALUATED`, and the set is kept out of `FIPS_ALGORITHMS` until they are assessed. §4.2
+items 2–6 are the remaining work.
+
 ### 1.4 Structural differences from FIPS 203 and FIPS 204
 
 Registered so a later phase does not force a mapping onto the other two matrices:
@@ -194,29 +211,29 @@ Registered so a later phase does not force a mapping onto the other two matrices
 
 ## 2. Compliance matrix
 
-| Req ID      | FIPS 205 Quote                                                                                                                                                                                                                               | Section               | Normative Force      | Applicability                                                | SDK Component                                                            | Evidence Required                                                                                        | Current Status                 |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| **F205-01** | "For each invocation of key generation, each of these values shall be a fresh (i.e., not previously used) random value generated using an approved random bit generator (RBG), as prescribed in SP 800-90A, SP 800-90B, and SP 800-90C"      | §3.1                  | SHALL                | Not applicable — no SLH-DSA key generation exists            | Would be `keys.ts` (`generate`) + provider `keygen`                      | Three fresh values per invocation (SK.seed, SK.prf, PK.seed), from an RBG validated under SP 800-90A/B/C | **NOT APPLICABLE** — see §3.1  |
-| **F205-02** | "Moreover, the RBG used shall have a security strength of at least 8𝑛 bits."                                                                                                                                                                 | §3.1                  | SHALL                | Not applicable — no parameter set registered, so no 𝑛        | Host RBG — outside repository control                                    | Documented host security strength ≥ 128/192/256 bits for 𝑛 = 16/24/32                                    | **NOT APPLICABLE** — see §3.1  |
-| **F205-03** | "implementations of SLH-DSA shall ensure that any local copies of the inputs and any potentially sensitive intermediate data are destroyed as soon as they are no longer needed."                                                            | §3.1                  | SHALL                | Not applicable — no SLH-DSA code path                        | Would be provider internals + SDK-held inputs                            | Zeroization on keygen, signing **and verification**, covering local copies of message/signature/pk       | **NOT APPLICABLE** — see §3.2  |
-| **F205-04** | "In the case of SLH-DSA, where public-key validation is required, implementations shall verify that the public key is 2𝑛 bytes in length."                                                                                                   | §3.1                  | SHALL                | Not applicable — no SLH-DSA key type                         | Would be `algorithms.ts` (`requireKey`)                                  | Public key length checked as exactly 2𝑛 bytes for the parameter set                                      | **NOT APPLICABLE** — see §3.3  |
-| **F205-05** | "the owner of the private key shall check that the private key is 4𝑛 bytes in length and shall use SK.seed and PK.seed to recompute PK.root and compare the newly generated value with the value in the private key"                         | §3.1                  | SHALL                | Not applicable — no private-key-possession assurance surface | Would be a new `keys.ts` entry point                                     | A regeneration check: 4𝑛-byte length, PK.root recomputed and compared                                    | **NOT APPLICABLE** — see §3.3  |
-| **F205-06** | "Implementations of SLH-DSA shall not use floating-point arithmetic, as rounding errors in floating point operations may lead to incorrect results in some cases."                                                                           | §3.1                  | SHALL                | Not applicable — no SLH-DSA code path                        | Would be provider `slh-dsa.js`                                           | Integer-only implementation throughout, including `gen_len2` (Algorithm 1)                               | **NOT APPLICABLE** — see §3.4  |
-| **F205-07** | "it is recommended that this value be precomputed. For all parameter sets in this standard, 𝑙𝑒𝑛2 is 3."                                                                                                                                      | §3.1                  | Recommendation       | Not applicable — no SLH-DSA code path                        | Would be provider `slh-dsa.js`                                           | `len2` precomputed rather than derived at runtime by Algorithm 1                                         | **NOT APPLICABLE** — see §3.4  |
-| **F205-08** | "As WOTS+, XMSS, FORS, and hypertree signature schemes are not approved for use as stand-alone signature schemes, cryptographic modules should not make interfaces to these components available to applications."                           | §3.2                  | SHOULD NOT           | Not applicable — no SLH-DSA surface, component or otherwise  | Would be `index.ts` export map                                           | No WOTS+/XMSS/FORS/hypertree entry point reachable from `@pqc-sdk/core`                                  | **NOT APPLICABLE** — see §3.5  |
-| **F205-09** | "Care must be taken to protect implementations against attacks, such as side-channel attacks or fault attacks"                                                                                                                               | §3.2                  | MUST (undefined)     | Not applicable — no SLH-DSA code path                        | Would be provider internals                                              | Interpretation of the undefined keyword is open; §3.2 is explicitly non-normative                        | **NOT APPLICABLE** — see §3.5  |
-| **F205-10** | "Other than for testing purposes, the interfaces for key generation and signature generation specified in this section should not be made available to applications, as any random values … shall be generated by the cryptographic module." | §9 (preamble)         | SHOULD NOT + SHALL   | Not applicable — no SLH-DSA surface                          | Would be `index.ts` export map; cf. `keys.ts:60` for the ML-DSA analogue | Derandomized `slh_keygen_internal` / `slh_sign_internal` absent from the package export map              | **NOT APPLICABLE** — see §3.6  |
-| **F205-11** | "4: if SK.seed = NULL or SK.prf = NULL or PK.seed = NULL then / 5: return ⊥ ▷ return an error indication if random bit generation failed"                                                                                                    | §10.1, Alg. 21        | Definitional         | Not applicable — no SLH-DSA key generation                   | Would be `keys.ts` (`generate`)                                          | RBG failure during key generation produces an error indication and yields no key                         | **NOT APPLICABLE** — see §3.7  |
-| **F205-12** | "5: if 𝑎𝑑𝑑𝑟𝑛𝑑 = NULL then / 6: return ⊥ ▷ return an error indication if random bit generation failed"                                                                                                                                        | §10.2, Alg. 22 & 23   | Definitional         | Not applicable — no SLH-DSA signing                          | Would be `sign.ts` (`sign`)                                              | RBG failure during signing produces an error indication and yields no signature                          | **NOT APPLICABLE** — see §3.7  |
-| **F205-13** | "1: if \|𝑐𝑡𝑥\| > 255 then / 2: return ⊥ ▷ return an error indication if the context string is too long"                                                                                                                                      | §10.2, Alg. 22 & 23   | Definitional         | Not applicable — no SLH-DSA signing                          | Would be `sign.ts:6` (`MAX_CONTEXT_LENGTH`), currently ML-DSA-only       | Contexts over 255 bytes refused on signing with a documented `PqcError`                                  | **NOT APPLICABLE** — see §3.8  |
-| **F205-14** | "1: if \|𝑐𝑡𝑥\| > 255 then / 2: return false"                                                                                                                                                                                                 | §10.3, Alg. 24 & 25   | Definitional         | Not applicable — no SLH-DSA verification                     | Would be `sign.ts` (`verify`)                                            | Oversized context on **verify** returns `false`, not an error — asymmetric with Alg. 22/23               | **NOT APPLICABLE** — see §3.8  |
-| **F205-15** | "If the default hedged variant of slh_sign_internal is used, the 𝑛-byte random value 𝑎𝑑𝑑𝑟𝑛𝑑 shall be generated by the cryptographic module that runs slh_sign_internal."                                                                     | §10.2                 | SHALL                | Not applicable — no SLH-DSA signing                          | Would be `sign.ts` + provider `sign`                                     | `addrnd` sampled inside the module, never accepted from callers on a production path                     | **NOT APPLICABLE** — see §3.9  |
-| **F205-16** | "In the case of hash_slh_sign, the hash or XOF of the content to be signed must be computed within a FIPS 140-validated cryptographic module"                                                                                                | §10.2                 | MUST (undefined)     | Not applicable — no HashSLH-DSA surface                      | Provider `.prehash()` — present, unreferenced by this SDK                | —                                                                                                        | **NOT APPLICABLE** — see §3.9  |
-| **F205-17** | "the digest that is signed needs to be generated using an approved hash function or XOF … that provides at least 8𝑛 bits of classical security strength against both collision and second preimage attacks"                                  | §10.2                 | Undefined ("needs")  | Not applicable — no HashSLH-DSA surface                      | Provider `.prehash(hash)` — caller-selected hash                         | —                                                                                                        | **NOT APPLICABLE** — see §3.9  |
-| **F205-18** | "a single key pair may be used for both pure and pre-hash signatures, it is recommended that each key pair only be used for one version or the other."                                                                                       | §10.2                 | MAY + Recommendation | Not applicable — no SLH-DSA key type                         | Would be `keys.ts` (`generate`)                                          | —                                                                                                        | **NOT APPLICABLE** — see §3.9  |
-| **F205-19** | "In general, the pure version is preferred."                                                                                                                                                                                                 | §10.2                 | Recommendation       | Not applicable — neither variant exposed                     | Would be `sign.ts`                                                       | If both variants are offered, the pure one is the default                                                | **NOT APPLICABLE** — see §3.9  |
-| **F205-20** | "2: 𝑜𝑝𝑡_𝑟𝑎𝑛𝑑 ← 𝑎𝑑𝑑𝑟𝑛𝑑 ▷ substitute 𝑜𝑝𝑡_𝑟𝑎𝑛𝑑 ← PK.seed for the deterministic variant" + "skip lines 4 through 7 for the deterministic variant"                                                                                                | §9.2 Alg. 19; Alg. 22 | Definitional         | Not applicable — neither variant exposed                     | Would be `types.ts` (`SignatureOptions`) + `sign.ts`                     | Which variant(s) the public API can reach, and whether a caller can select the deterministic one         | **NOT APPLICABLE** — see §3.10 |
-| **F205-21** | "The 12 parameter sets included in Table 2 were designed to meet certain security strength categories defined by NIST in its original Call for Proposals"                                                                                    | §11, Table 2          | Definitional         | Project scope declares SLH-DSA; 0 of 12 registered           | `types.ts:10`, `algorithms.ts` (`SIGNATURE_ALGORITHMS`)                  | Registry entry, exported type member, Table 2 pk/sig byte lengths, ACVP round-trip per set               | **NOT APPLICABLE** — see §3.11 |
+| Req ID      | FIPS 205 Quote                                                                                                                                                                                                                               | Section               | Normative Force      | Applicability                                                                                    | SDK Component                                                   | Evidence Required                                                                                        | Current Status                |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| **F205-01** | "For each invocation of key generation, each of these values shall be a fresh (i.e., not previously used) random value generated using an approved random bit generator (RBG), as prescribed in SP 800-90A, SP 800-90B, and SP 800-90C"      | §3.1                  | SHALL                | Applicable — `slh-dsa-sha2-128s` key generation                                                  | `keys.ts` (`generate`) + provider `slh_dsa_sha2_128s.keygen`    | Three fresh values per invocation (SK.seed, SK.prf, PK.seed), from an RBG validated under SP 800-90A/B/C | **NOT EVALUATED** — see §3.1  |
+| **F205-02** | "Moreover, the RBG used shall have a security strength of at least 8𝑛 bits."                                                                                                                                                                 | §3.1                  | SHALL                | Applicable — 𝑛 = 16 for SHA2-128s, so at least 128 bits                                          | Host RBG — outside repository control                           | Documented host security strength ≥ 128/192/256 bits for 𝑛 = 16/24/32                                    | **NOT EVALUATED** — see §3.1  |
+| **F205-03** | "implementations of SLH-DSA shall ensure that any local copies of the inputs and any potentially sensitive intermediate data are destroyed as soon as they are no longer needed."                                                            | §3.1                  | SHALL                | Applicable — SHA2-128s keygen, signing and verification paths                                    | Provider internals + SDK-held inputs (`sign.ts`)                | Zeroization on keygen, signing **and verification**, covering local copies of message/signature/pk       | **NOT EVALUATED** — see §3.2  |
+| **F205-04** | "In the case of SLH-DSA, where public-key validation is required, implementations shall verify that the public key is 2𝑛 bytes in length."                                                                                                   | §3.1                  | SHALL                | Applicable — SHA2-128s public keys (2𝑛 = 32 bytes)                                               | `algorithms.ts` (`requireKey`), `sign.ts` (`verify`)            | Public key length checked as exactly 2𝑛 bytes for the parameter set                                      | **NOT EVALUATED** — see §3.3  |
+| **F205-05** | "the owner of the private key shall check that the private key is 4𝑛 bytes in length and shall use SK.seed and PK.seed to recompute PK.root and compare the newly generated value with the value in the private key"                         | §3.1                  | SHALL                | Applicable to SHA2-128s secret keys (4𝑛 = 64 bytes); conditional on regeneration-based assurance | No dedicated entry point; would be a new `keys.ts` function     | A regeneration check: 4𝑛-byte length, PK.root recomputed and compared                                    | **NOT EVALUATED** — see §3.3  |
+| **F205-06** | "Implementations of SLH-DSA shall not use floating-point arithmetic, as rounding errors in floating point operations may lead to incorrect results in some cases."                                                                           | §3.1                  | SHALL                | Applicable — SHA2-128s code path in the provider                                                 | Provider `slh-dsa.js` (unmodified)                              | Integer-only implementation throughout, including `gen_len2` (Algorithm 1)                               | **NOT EVALUATED** — see §3.4  |
+| **F205-07** | "it is recommended that this value be precomputed. For all parameter sets in this standard, 𝑙𝑒𝑛2 is 3."                                                                                                                                      | §3.1                  | Recommendation       | Applicable — SHA2-128s code path in the provider                                                 | Provider `slh-dsa.js` (unmodified)                              | `len2` precomputed rather than derived at runtime by Algorithm 1                                         | **NOT EVALUATED** — see §3.4  |
+| **F205-08** | "As WOTS+, XMSS, FORS, and hypertree signature schemes are not approved for use as stand-alone signature schemes, cryptographic modules should not make interfaces to these components available to applications."                           | §3.2                  | SHOULD NOT           | Applicable — SHA2-128s is exposed through `@pqc-sdk/core`                                        | `index.ts` export map                                           | No WOTS+/XMSS/FORS/hypertree entry point reachable from `@pqc-sdk/core`                                  | **NOT EVALUATED** — see §3.5  |
+| **F205-09** | "Care must be taken to protect implementations against attacks, such as side-channel attacks or fault attacks"                                                                                                                               | §3.2                  | MUST (undefined)     | Applicable — SHA2-128s code path in the provider                                                 | Provider internals                                              | Interpretation of the undefined keyword is open; §3.2 is explicitly non-normative                        | **NOT EVALUATED** — see §3.5  |
+| **F205-10** | "Other than for testing purposes, the interfaces for key generation and signature generation specified in this section should not be made available to applications, as any random values … shall be generated by the cryptographic module." | §9 (preamble)         | SHOULD NOT + SHALL   | Applicable — SHA2-128s keygen and signing are exposed                                            | `index.ts` export map; cf. `keys.ts:60` for the ML-DSA analogue | Derandomized `slh_keygen_internal` / `slh_sign_internal` absent from the package export map              | **NOT EVALUATED** — see §3.6  |
+| **F205-11** | "4: if SK.seed = NULL or SK.prf = NULL or PK.seed = NULL then / 5: return ⊥ ▷ return an error indication if random bit generation failed"                                                                                                    | §10.1, Alg. 21        | Definitional         | Applicable — SHA2-128s key generation                                                            | `keys.ts` (`generate`)                                          | RBG failure during key generation produces an error indication and yields no key                         | **NOT EVALUATED** — see §3.7  |
+| **F205-12** | "5: if 𝑎𝑑𝑑𝑟𝑛𝑑 = NULL then / 6: return ⊥ ▷ return an error indication if random bit generation failed"                                                                                                                                        | §10.2, Alg. 22 & 23   | Definitional         | Applicable — SHA2-128s signing                                                                   | `sign.ts` (`sign`, `sampleRandomness`)                          | RBG failure during signing produces an error indication and yields no signature                          | **NOT EVALUATED** — see §3.7  |
+| **F205-13** | "1: if \|𝑐𝑡𝑥\| > 255 then / 2: return ⊥ ▷ return an error indication if the context string is too long"                                                                                                                                      | §10.2, Alg. 22 & 23   | Definitional         | Applicable — SHA2-128s signing                                                                   | `sign.ts:13` (`MAX_CONTEXT_LENGTH`), shared with ML-DSA         | Contexts over 255 bytes refused on signing with a documented `PqcError`                                  | **NOT EVALUATED** — see §3.8  |
+| **F205-14** | "1: if \|𝑐𝑡𝑥\| > 255 then / 2: return false"                                                                                                                                                                                                 | §10.3, Alg. 24 & 25   | Definitional         | Applicable — SHA2-128s verification                                                              | `sign.ts` (`verify`)                                            | Oversized context on **verify** returns `false`, not an error — asymmetric with Alg. 22/23               | **NOT EVALUATED** — see §3.8  |
+| **F205-15** | "If the default hedged variant of slh_sign_internal is used, the 𝑛-byte random value 𝑎𝑑𝑑𝑟𝑛𝑑 shall be generated by the cryptographic module that runs slh_sign_internal."                                                                     | §10.2                 | SHALL                | Applicable — SHA2-128s hedged signing                                                            | `sign.ts:112-124` + provider `sign`                             | `addrnd` sampled inside the module, never accepted from callers on a production path                     | **NOT EVALUATED** — see §3.9  |
+| **F205-16** | "In the case of hash_slh_sign, the hash or XOF of the content to be signed must be computed within a FIPS 140-validated cryptographic module"                                                                                                | §10.2                 | MUST (undefined)     | Not applicable — no HashSLH-DSA surface                                                          | Provider `.prehash()` — present, unreferenced by this SDK       | —                                                                                                        | **NOT APPLICABLE** — see §3.9 |
+| **F205-17** | "the digest that is signed needs to be generated using an approved hash function or XOF … that provides at least 8𝑛 bits of classical security strength against both collision and second preimage attacks"                                  | §10.2                 | Undefined ("needs")  | Not applicable — no HashSLH-DSA surface                                                          | Provider `.prehash(hash)` — caller-selected hash                | —                                                                                                        | **NOT APPLICABLE** — see §3.9 |
+| **F205-18** | "a single key pair may be used for both pure and pre-hash signatures, it is recommended that each key pair only be used for one version or the other."                                                                                       | §10.2                 | MAY + Recommendation | Not applicable — SDK exposes the pure variant only                                               | `keys.ts` (`generate`)                                          | —                                                                                                        | **NOT APPLICABLE** — see §3.9 |
+| **F205-19** | "In general, the pure version is preferred."                                                                                                                                                                                                 | §10.2                 | Recommendation       | Applicable — the pure variant is the only one exposed                                            | `sign.ts`                                                       | If both variants are offered, the pure one is the default                                                | **NOT EVALUATED** — see §3.9  |
+| **F205-20** | "2: 𝑜𝑝𝑡_𝑟𝑎𝑛𝑑 ← 𝑎𝑑𝑑𝑟𝑛𝑑 ▷ substitute 𝑜𝑝𝑡_𝑟𝑎𝑛𝑑 ← PK.seed for the deterministic variant" + "skip lines 4 through 7 for the deterministic variant"                                                                                                | §9.2 Alg. 19; Alg. 22 | Definitional         | Applicable — SHA2-128s signing                                                                   | `types.ts` (`SignatureOptions`) + `sign.ts`                     | Which variant(s) the public API can reach, and whether a caller can select the deterministic one         | **NOT EVALUATED** — see §3.10 |
+| **F205-21** | "The 12 parameter sets included in Table 2 were designed to meet certain security strength categories defined by NIST in its original Call for Proposals"                                                                                    | §11, Table 2          | Definitional         | Applicable — 1 of 12 registered (SLH-DSA-SHA2-128s)                                              | `types.ts:22`, `algorithms.ts:174` (`SIGNATURE_ALGORITHMS`)     | Registry entry, exported type member, Table 2 pk/sig byte lengths, ACVP round-trip per set               | **NOT EVALUATED** — see §3.11 |
 
 ---
 
@@ -239,8 +256,9 @@ parameter set. FIPS 205 states "at least 8𝑛 bits", with 𝑛 ∈ {16, 24, 32}
 is, 128, 192 or 256 bits. A row for this requirement cannot be written without first fixing
 which parameter sets are registered.
 
-Both rows would be `INDETERMINATE` rather than `CONFORMING` were SLH-DSA implemented, for
-the same reason F203-12 and F204-02 are: the requirement constrains the _source_ of the
+With SLH-DSA-SHA2-128s registered, 𝑛 = 16 and the threshold is 128 bits. Both rows are
+expected to become `INDETERMINATE` rather than `CONFORMING` once evaluated, for the same
+reason F203-12 and F204-02 are: the requirement constrains the _source_ of the
 randomness, which is a property of the host runtime and not visible to this assessment.
 `SECURITY.md` § "Randomness source" documents the per-runtime picture.
 
@@ -343,8 +361,11 @@ The `⊥`-on-RBG-failure pattern appears at two points, verified in the PDF:
 `RbgFailureError` type lives in `packages/core/src/vendor/ml-kem/ml-kem.ts` and the
 `RBG_FAILURE` mapping is in `encapsulateTo` (`algorithms.ts`). Both reach the ML-KEM path
 only. `FIPS-204-MATRIX.md` §3.3 already records the probe showing ML-DSA keygen and signing
-leak a raw upstream `Error` instead. SLH-DSA, being unimplemented, has no path at all — so
-the answer here is "not applicable", not "covered".
+leak a raw upstream `Error` instead. For SLH-DSA-SHA2-128s, recorded without evaluation:
+signing draws its 16-byte `addrnd` through `sampleRandomness` (`sign.ts:112`), the same
+boundary that reports `RBG_FAILURE` for ML-DSA signing, and the provider is then called with
+that value as `extraEntropy`. Whether that discharges F205-12, and how key generation
+behaves on RBG failure (F205-11), has not been determined — both rows are `NOT EVALUATED`.
 
 Note the step numbers differ slightly from the work order, which cited "Algorithm 22/23 steps
 4-7". Line 4 is the sampling itself (`addrnd ← 𝔹ⁿ`); the NULL guard is lines 5–7. Recorded
@@ -362,10 +383,13 @@ FIPS 204's Algorithm 2 states only the signing side; its verification algorithms
 an equivalent explicit context guard. A later phase must not collapse F205-13 and F205-14
 into a single row by analogy with F204-16.
 
-On the work order's question of whether `sign.ts` handles this for SLH-DSA: **it is not
-wired up.** `sign.ts` is ML-DSA-only — `sign` takes `SecretKey<'ml-dsa-65'>` and `verify`
-takes `PublicKey<'ml-dsa-65'>`. The existing `MAX_CONTEXT_LENGTH = 255` at `sign.ts:6` cites
-FIPS 204 §5.2 and governs the ML-DSA path alone.
+What `sign.ts` does for SLH-DSA-SHA2-128s, recorded without evaluation: the
+`MAX_CONTEXT_LENGTH = 255` check (`sign.ts:13`) is shared by both families. `sign` throws
+`INVALID_CONTEXT` for a longer context. `verify` validates the context **before** its `try`
+block, so it also throws `INVALID_CONTEXT` rather than returning `false`. That is a
+deliberate choice for ML-DSA, and FIPS 205 Algorithms 24/25 prescribe `return false`. Whether
+that is a nonconformity for F205-14 is precisely the determination that has not been made;
+it must be settled before the row is assigned a state.
 
 ### 3.9 F205-15 … F205-19 — Pure vs. pre-hash (HashSLH-DSA)
 
@@ -375,12 +399,14 @@ FIPS 204 §5.2 and governs the ML-DSA path alone.
 - The provider implements pre-hash: `slh-dsa.d.ts:96` declares
   `prehash: (hash: TArg<CHash>) => TRet<Signer>`, and every one of the 12 exported parameter
   sets carries it ("Also exposes `.prehash(...)`" in each JSDoc block).
-- The SDK references neither the pure nor the pre-hash SLH-DSA surface. There is no import of
-  `@noble/post-quantum/slh-dsa.js` anywhere in `packages/core/src` or `packages/cli/src`.
+- Since 2026-12-05 the SDK imports `slh_dsa_sha2_128s` from `@noble/post-quantum/slh-dsa.js`
+  (`algorithms.ts:2`) and calls only its pure `sign`/`verify`. Nothing in `packages/core/src`
+  or `packages/cli/src` references `.prehash()`.
 
-So unlike ML-DSA — where the pure variant is exposed and only HashML-DSA is not — **neither
-SLH-DSA variant is reachable**, and these rows are not applicable for the broader reason
-given in §1.3.
+So, as with ML-DSA, the pure variant is exposed and the pre-hash variant is not. F205-15 and
+F205-19 bear on the pure, hedged path and are `NOT EVALUATED`. F205-16 … F205-18 address
+HashSLH-DSA only and stay `NOT APPLICABLE`, the same treatment as the HashML-DSA rows in
+`FIPS-204-MATRIX.md` §3.9.
 
 F205-16 rests on an undefined `must` and would, if ever activated, be unsatisfiable by this
 library alone: FIPS 140 validation is a property of a module, not of a package.
@@ -398,8 +424,10 @@ substitution — and `extraEntropy === undefined` to `randomBytes(N)`, the hedge
 `FIPS-204-MATRIX.md` §3.7 settled the equivalent ML-DSA question by finding that
 `toNobleOptions` (`sign.ts:14-25`) constructs a fresh options object and discards
 `extraEntropy`, making the deterministic variant unreachable. **That finding is about
-`sign.ts`'s ML-DSA path and says nothing about a future SLH-DSA path**, which would need its
-own analysis.
+`sign.ts`'s ML-DSA path.** For SLH-DSA-SHA2-128s, recorded without evaluation: `sign.ts`
+always passes a freshly sampled `extraEntropy` (`sign.ts:112-124`), never `false`, so the
+provider's `copyBytes(pkSeed)` branch is not reached through the public API. That
+observation is not a determination for F205-20.
 
 ### 3.11 F205-21 — Parameter sets
 
@@ -415,21 +443,23 @@ signature) and `f` (fast) variants.
 | SHA2/SHAKE-256s      | 32  | 5        | 64       | 29 792    |
 | SHA2/SHAKE-256f      | 32  | 5        | 64       | 49 856    |
 
-**Provider vs. SDK exposure — no parity, and the gap is total:**
+**Provider vs. SDK exposure — one opt-in set registered:**
 
-|                       | Exported by `@noble/post-quantum@0.7.1`                   | Registered in the SDK |
-| --------------------- | --------------------------------------------------------- | --------------------- |
-| SHAKE family (6 sets) | `slh_dsa_shake_{128,192,256}{s,f}` — `slh-dsa.js:622-652` | **none**              |
-| SHA2 family (6 sets)  | `slh_dsa_sha2_{128,192,256}{s,f}` — `slh-dsa.js:784-814`  | **none**              |
+|                       | Exported by `@noble/post-quantum@0.7.1`                   | Registered in the SDK                          |
+| --------------------- | --------------------------------------------------------- | ---------------------------------------------- |
+| SHAKE family (6 sets) | `slh_dsa_shake_{128,192,256}{s,f}` — `slh-dsa.js:622-652` | **none**                                       |
+| SHA2 family (6 sets)  | `slh_dsa_sha2_{128,192,256}{s,f}` — `slh-dsa.js:784-814`  | `slh-dsa-sha2-128s` only (`algorithms.ts:174`) |
 
 The provider covers Table 2 **exactly** — 12 of 12, with no extras and no omissions.
-The SDK registers **0 of 12**.
+The SDK registers **1 of 12**: SLH-DSA-SHA2-128s (𝑛 = 16, category 1, 32-byte public key,
+64-byte secret key, 7,856-byte signature), opt-in only.
 
-The two structural blockers this section recorded on 2026-09-08 have since been removed by
-the ML-DSA-44/87 work (re-checked 2026-12-03):
+The two structural blockers this section recorded on 2026-09-08 were removed by the
+ML-DSA-44/87 work (re-checked 2026-12-03), which is what let the 2026-12-05 registration
+proceed without a type refactor:
 
-- `types.ts:14` now declares `SignatureAlgorithm = 'ml-dsa-44' | 'ml-dsa-65' | 'ml-dsa-87'`,
-  an open multi-member union rather than the single-member `'ml-dsa-65'`.
+- `types.ts:22` now declares `SignatureAlgorithm` as an open multi-member union, which
+  includes `'slh-dsa-sha2-128s'` since 2026-12-05.
 - `SignerSpec.signer` (`algorithms.ts:79`) is now typed by the structural `NobleSigner`
   interface (`algorithms.ts:61`), the signature-side counterpart of `NobleKem`, rather than
   the concrete `typeof ml_dsa65`. Registering an SLH-DSA set no longer requires a type
@@ -445,30 +475,36 @@ are 2.4× to 15× the 3 309-byte ML-DSA-65 signature.
 
 Registry pass — **no conformity determinations were made**.
 
-| Status         | Count  | Req IDs           |
-| -------------- | ------ | ----------------- |
-| NOT APPLICABLE | 21     | F205-01 … F205-21 |
-| **Total**      | **21** |                   |
+| Status         | Count  | Req IDs                              |
+| -------------- | ------ | ------------------------------------ |
+| NOT EVALUATED  | 18     | F205-01 … F205-15, F205-19 … F205-21 |
+| NOT APPLICABLE | 3      | F205-16 … F205-18 (HashSLH-DSA)      |
+| **Total**      | **21** |                                      |
 
-Every row is `NOT APPLICABLE` for one reason: **SLH-DSA is not implemented by this SDK**
-(§1.3). This is an applicability finding verified against the code, not a conformity
-judgement, and it is uniform across the table rather than row-specific. As of 2026-09-09,
-that reason is a recorded scope decision — signature size, pure-JS performance cost, and
-use-case fit, all detailed in §1.3 — not merely an unimplemented roadmap item; ML-DSA-65
-is the recommended signature algorithm. On 2026-12-03 the decision was reopened (§1.3):
-the performance factor was corrected and the use-case factor no longer supports indefinite
-exclusion. No row status changed; §4.2 governs any registration.
+Until 2026-12-05 every row was `NOT APPLICABLE` because SLH-DSA was not implemented: first
+as an unexamined gap, from 2026-09-09 as a recorded scope decision (signature size, pure-JS
+performance cost, use-case fit), reopened on 2026-12-03 (§1.3). Since SLH-DSA-SHA2-128s is
+registered as an explicit opt-in, the 18 rows that bear on it are `NOT EVALUATED`, and the
+3 HashSLH-DSA rows stay `NOT APPLICABLE` because only the pure variant is exposed. These are
+applicability findings verified against the code, not conformity judgements. ML-DSA-65
+remains the recommended signature algorithm, and `slh-dsa-sha2-128s` is kept out of
+`FIPS_ALGORITHMS` until its rows are evaluated. §4.2 governs that work.
 
 ### 4.1 What this document does not say
 
-- It does not claim FIPS 205 conformance, in whole or in part. There is nothing to conform.
-- It does not claim any requirement is breached.
+- It does not claim FIPS 205 conformance, in whole or in part, including for the registered
+  SLH-DSA-SHA2-128s set.
+- It does not claim any requirement is breached. The observations recorded in §3.7, §3.8
+  and §3.10 are inputs to an evaluation, not findings.
 - It makes no claim about the provider's SLH-DSA implementation. `slh-dsa.js` was inspected
   only for its **export surface** and for the two facts recorded in §3.9 and §3.10. Its
   arithmetic, zeroization and RBG behaviour are unexamined.
 - It makes no claim of FIPS validation. Nothing in this repository has been submitted to, or
   evaluated under, the NIST CMVP or CAVP.
-- It records no ACVP evidence: the repository carries no SLH-DSA vectors.
+- It assigns no status from ACVP evidence. Since 2026-12-05 the repository carries pinned
+  NIST ACVP-Server public samples for SLH-DSA-SHA2-128s (one group each of keyGen, sigVer
+  and hedged sigGen, `packages/core/src/vectors/slhdsa-sha2-128s-*.json`). They are
+  assurance evidence for that set's known-answer behaviour, not a determination of any row.
 
 ### 4.2 Entry conditions for an implementation phase
 
@@ -481,8 +517,9 @@ not skip these steps or shorten this list.
    registering any SLH-DSA parameter set (§3.11).~~ **Done** — `NobleSigner`
    (`algorithms.ts:61`), re-checked 2026-12-03. Confirm the provider's SLH-DSA
    `sign`/`verify` options (`context`, `extraEntropy`) satisfy it before registering a set.
-2. Decide which of the 12 sets to expose. Availability in the provider is not conformance;
-   each set needs its own pass over this matrix.
+2. ~~Decide which of the 12 sets to expose.~~ **Decided** — SLH-DSA-SHA2-128s only, as an
+   explicit opt-in (2026-12-05). Availability in the provider is not conformance; this set
+   still needs its own pass over this matrix, and any further set needs one of its own.
 3. Read `slh-dsa.js` before assigning any status — especially F205-06 (§3.4) and F205-03
    (§3.2). Neither the ML-KEM nor the ML-DSA finding transfers.
 4. Treat F205-13 and F205-14 as separate rows: signing returns `⊥`, verification returns
@@ -492,7 +529,9 @@ not skip these steps or shorten this list.
    unmodified from the npm package, SLH-DSA is **Provider-scope**; vendored into
    `packages/core/src/vendor/` like `ml-kem.ts` and `ml-dsa.ts`, it is in repository scope and
    correctable here. (Corrected 2026-12-03: this item previously stated that `ml-dsa.js` was
-   not vendored; it now is.)
+   not vendored; it now is.) As of 2026-12-05 SLH-DSA-SHA2-128s is imported unmodified, so
+   it is Provider-scope (§1.3); revisit this if evaluating a row finds a defect in
+   `slh-dsa.js`.
 
 ### 4.3 Change log
 
@@ -501,3 +540,4 @@ not skip these steps or shorten this list.
 | 2026-09-08 | Registry pass (Phase 1). 21 rows registered from FIPS 205; all NOT APPLICABLE, SLH-DSA being unimplemented. Provider exports all 12 Table 2 parameter sets; the SDK registers none. No code changed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 2026-09-09 | Scope-decision recording (documentation only, no code changed, no row status changed). §1.3 now records SLH-DSA's absence as a deliberate decision — signature size (7,856–49,856 bytes per Table 2 vs. 3,309 bytes for ML-DSA-65, re-verified against the published PDF), pure-JS performance cost (SPHINCS+'s tens-of-thousands-of-hash-invocations path, no native acceleration available), and use-case fit (a hedge against a lattice cryptanalytic break, aimed at firmware signing and long-lived roots of trust, not this SDK's request/response and file-level target) — rather than an unexamined gap. ML-DSA-65 recorded as the recommended signature algorithm; consumers with a genuine SLH-DSA requirement pointed toward a CMVP-validated module. Same reasoning added to `README.md` and `SECURITY.md`. Explicitly reopenable: §4.2's entry conditions are unchanged and are what a concrete use case would trigger working through. All 21 rows remain NOT APPLICABLE.                                |
 | 2026-12-03 | Rationale re-check and reopening (documentation only, no code changed, no row status changed), against `0.12.2` @ `105ba27`. §1.3 surface table refreshed (three ML-DSA sets registered; `SUPPORTED_ALGORITHMS` and comment line numbers updated). §1.3 scope boundary corrected: ML-DSA is now vendored, so SLH-DSA's Provider-scope status is a choice, not a given. Factor 2 corrected: the cost is in signing, not verification; indicative timings added. Factor 3 revised in light of the 2026-12-02 ONCD/NSA/CISA joint statement and public reports of a theoretical quantum algorithm against structured-lattice problems, and of the SDK's signature-only lack of a non-lattice alternative. Decision reopened; direction under consideration is an explicit opt-in SLH-DSA-SHA2-128s with no default change. §3.11 blockers marked resolved (`NobleSigner`, multi-member `SignatureAlgorithm`); size ratio corrected to 2.4×. §4.2 item 1 marked done; item 6 corrected. All 21 rows remain NOT APPLICABLE. |
+| 2026-12-05 | Applicability update for the opt-in registration of SLH-DSA-SHA2-128s (`slh-dsa-sha2-128s`, commit `46596b5`); no conformity determination made. §1.3 surface table refreshed (four signature sets; `FIPS_ALGORITHMS` unchanged) and the scope boundary recorded as Provider-scope (imported unmodified). The 18 rows that bear on the registered set move from NOT APPLICABLE to NOT EVALUATED; F205-16 … F205-18 (HashSLH-DSA) stay NOT APPLICABLE, the pure variant being the only one exposed. §3.7, §3.8 and §3.10 record the observed code paths without evaluating them, including that `verify` throws `INVALID_CONTEXT` for contexts over 255 bytes where Algorithms 24/25 prescribe `false`. §3.11 and §4 counts updated; §4.1 notes the pinned ACVP samples; §4.2 item 2 marked decided, item 6 updated.                                                                                                                                                                                                    |

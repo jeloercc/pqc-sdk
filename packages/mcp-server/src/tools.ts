@@ -16,6 +16,7 @@ const ALGORITHMS = [
   'ml-dsa-44',
   'ml-dsa-65',
   'ml-dsa-87',
+  'slh-dsa-sha2-128s',
 ];
 
 const KEY_ID = {

@@ -12,9 +12,6 @@ import { RbgFailureError, sampleRandomness } from './vendor/ml-kem/ml-kem.js';
 /** FIPS 204 §5.2 caps the signing context string at 255 bytes. */
 const MAX_CONTEXT_LENGTH = 255;
 
-/** FIPS 204 Algorithm 2 step 5: rnd ← B^32 for hedged signing. */
-const SIGNING_RND_LENGTH = 32;
-
 const utf8 = new TextEncoder();
 
 function toBytes(data: Uint8Array | string): Uint8Array {
@@ -78,10 +75,12 @@ function hasWrongVerificationKeyLength(publicKey: PqcKey): boolean {
 }
 
 /**
- * Signs data with ML-DSA (FIPS 204) in hedged mode (randomized signing, the
- * standard's default). Returns the signature, whose length depends on the
- * key's parameter set (2420 bytes for ML-DSA-44, 3309 for ML-DSA-65, 4627 for
- * ML-DSA-87).
+ * Signs data with ML-DSA (FIPS 204) or, opt-in, SLH-DSA-SHA2-128s (FIPS 205),
+ * in hedged mode (randomized signing, both standards' default). Returns the
+ * signature, whose length depends on the key's parameter set (2420 bytes for
+ * ML-DSA-44, 3309 for ML-DSA-65, 4627 for ML-DSA-87, 7856 for
+ * SLH-DSA-SHA2-128s). SLH-DSA-SHA2-128s signing is slow in JavaScript — on
+ * the order of seconds per signature — and blocks the thread while it runs.
  *
  * @example
  * ```ts
@@ -108,7 +107,9 @@ export async function sign<A extends SignatureAlgorithm>(
   // caller-supplied (F204-14/F204-15 unchanged).
   let rnd: Uint8Array;
   try {
-    rnd = sampleRandomness(SIGNING_RND_LENGTH);
+    // 32 bytes for ML-DSA (FIPS 204 Alg. 2 step 5), n bytes of addrnd for SLH-DSA
+    // (FIPS 205 Alg. 22 / §9.2); the provider rejects any other length.
+    rnd = sampleRandomness(spec.signingRandomnessLength);
   } catch (cause) {
     if (cause instanceof RbgFailureError) {
       throw new PqcError(
@@ -129,11 +130,12 @@ export async function sign<A extends SignatureAlgorithm>(
 }
 
 /**
- * Verifies an ML-DSA signature. Returns `false` for invalid or malformed
- * signatures, and — per FIPS 204 §3.6.2 — for a public key of the wrong length.
- * It never throws because of a corrupted signature or a mis-sized key; it throws
- * only when the key is not an ML-DSA public key at all (wrong algorithm, wrong
- * use, unknown algorithm) or when the context string exceeds 255 bytes.
+ * Verifies an ML-DSA or SLH-DSA-SHA2-128s signature. Returns `false` for
+ * invalid or malformed signatures, and — per FIPS 204 §3.6.2, applied to both
+ * families — for a public key of the wrong length. It never throws because of
+ * a corrupted signature or a mis-sized key; it throws only when the key is not
+ * a signature public key at all (wrong algorithm, wrong use, unknown
+ * algorithm) or when the context string exceeds 255 bytes.
  *
  * @example
  * ```ts
