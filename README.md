@@ -34,8 +34,9 @@ NIST finalised three post-quantum standards in 2024:
 This SDK implements FIPS 203 and FIPS 204 in pure TypeScript, with a
 clause-by-clause self-assessment against both standards, 6 closed
 `NONCONFORMING` findings, independent pinned NIST ACVP public samples for every
-ML-KEM parameter set, and the existing ML-DSA vector suite. **SLH-DSA (FIPS 205) is deliberately not implemented** — see
-[SLH-DSA scope decision](#slh-dsa-fips-205-not-implemented-by-scope-decision).
+ML-KEM parameter set, and the existing ML-DSA vector suite. **SLH-DSA-SHA2-128s
+(FIPS 205) is available as an explicit opt-in**, with no default change and no
+conformance claim yet — see [SLH-DSA (FIPS 205)](#slh-dsa-fips-205-opt-in-slh-dsa-sha2-128s).
 
 ---
 
@@ -322,7 +323,7 @@ narrative claim alone.
 
 - [`FIPS-203-MATRIX.md`](./docs/compliance/FIPS-203-MATRIX.md) — 21 requirements, ML-KEM-512/768/1024
 - [`FIPS-204-MATRIX.md`](./docs/compliance/FIPS-204-MATRIX.md) — 22 requirements, ML-DSA-44/65/87
-- [`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md) — 21 requirements, all `NOT APPLICABLE` (SLH-DSA not implemented)
+- [`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md) — 21 requirements, 18 `NOT EVALUATED` for the opt-in SLH-DSA-SHA2-128s, 3 `NOT APPLICABLE` (HashSLH-DSA)
 
 ### Six NONCONFORMING findings closed
 
@@ -344,22 +345,37 @@ findings above passed KATs the entire time the requirement was breached.
 
 ---
 
-## SLH-DSA (FIPS 205): not implemented, by scope decision
+## SLH-DSA (FIPS 205): opt-in SLH-DSA-SHA2-128s
 
-ML-DSA-65 is the recommended signature algorithm. SLH-DSA (FIPS 205) is not
-implemented today; the scope decision behind that was **reopened on
-2026-12-03** — see [`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md)
-§1.3 for the full rationale. Short version:
+ML-DSA-65 is the recommended signature algorithm. For signatures that should
+not depend on ML-DSA alone, one FIPS 205 parameter set is available as an
+explicit opt-in — nothing changes unless you ask for it by name:
 
-- **Size:** SLH-DSA signatures are 7,856–49,856 bytes vs ML-DSA-65's 3,309 bytes
-- **Speed:** in pure JS, signing takes seconds for the small-signature sets;
-  verification is comparable to ML-DSA-65
-- **Fit:** every signature this SDK produces relies on ML-DSA alone. Given the
-  December 2026 calls for an expedited post-quantum transition, a hash-based
-  opt-in (SLH-DSA-SHA2-128s, no default change) is under consideration
+```ts
+import { pqc } from '@pqc-sdk/core';
 
-If you need SLH-DSA for a regulatory mandate, you likely need a
-CMVP-validated module. Open an issue if you have a concrete use case.
+const signer = await pqc.keys.generate({ algorithm: 'slh-dsa-sha2-128s' });
+const signature = await pqc.sign('firmware.bin digest', signer.secretKey); // slow: seconds
+const valid = await pqc.verify('firmware.bin digest', signature, signer.publicKey); // fast
+```
+
+- **Why:** its security rests on SHA-256, not on lattice assumptions. Given the
+  December 2026 calls for an expedited post-quantum transition, it gives
+  signatures a structurally independent alternative to ML-DSA
+- **Size:** 7,856-byte signatures vs ML-DSA-65's 3,309 bytes; 32-byte public
+  key, 64-byte secret key, same `pqcv1` token format
+- **Speed:** in pure JS, signing takes seconds; verification is comparable to
+  ML-DSA-65. Best where signing is rare and verification frequent
+- **Assurance:** hedged signing (fresh 16-byte `addrnd`, `RBG_FAILURE` on RNG
+  failure) and pinned NIST ACVP known-answer tests. It is **not** in
+  `FIPS_ALGORITHMS`: the rows of
+  [`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md) that bear on it
+  are `NOT EVALUATED`, so no FIPS 205 conformance is claimed. §1.3 there
+  records the history of the scope decision
+
+The other 11 FIPS 205 parameter sets are not implemented. If you need SLH-DSA
+for a regulatory mandate, you likely need a CMVP-validated module. Open an
+issue if you have a concrete use case.
 
 ---
 
