@@ -346,14 +346,17 @@ findings above passed KATs the entire time the requirement was breached.
 
 ## SLH-DSA (FIPS 205): not implemented, by scope decision
 
-ML-DSA-65 is the recommended signature algorithm. SLH-DSA (FIPS 205) is
-deliberately excluded — see
-[`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md) for the full
-rationale. Short version:
+ML-DSA-65 is the recommended signature algorithm. SLH-DSA (FIPS 205) is not
+implemented today; the scope decision behind that was **reopened on
+2026-12-03** — see [`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md)
+§1.3 for the full rationale. Short version:
 
 - **Size:** SLH-DSA signatures are 7,856–49,856 bytes vs ML-DSA-65's 3,309 bytes
-- **Speed:** tens of thousands of hash invocations per operation in pure JS
-- **Fit:** targets firmware signing / long-lived roots, not request/response flows
+- **Speed:** in pure JS, signing takes seconds for the small-signature sets;
+  verification is comparable to ML-DSA-65
+- **Fit:** every signature this SDK produces relies on ML-DSA alone. Given the
+  December 2026 calls for an expedited post-quantum transition, a hash-based
+  opt-in (SLH-DSA-SHA2-128s, no default change) is under consideration
 
 If you need SLH-DSA for a regulatory mandate, you likely need a
 CMVP-validated module. Open an issue if you have a concrete use case.
