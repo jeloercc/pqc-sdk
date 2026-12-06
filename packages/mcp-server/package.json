@@ -1,6 +1,6 @@
 {
   "name": "@pqc-sdk/mcp-server",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "MCP server exposing @pqc-sdk/core post-quantum cryptographic operations as agent tools",
   "type": "module",
   "bin": {
