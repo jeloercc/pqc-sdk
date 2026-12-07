@@ -5,6 +5,7 @@ on:
     types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
   push:
     branches: [main]
+  workflow_call: # release.yml runs these jobs before it can publish
 
 permissions:
   contents: read

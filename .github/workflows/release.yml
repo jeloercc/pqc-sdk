@@ -31,8 +31,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # CI's lint, tests, build and benchmark check on the commit being released.
+  # The called jobs get a read-only token and no OIDC.
+  verify:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
   release:
-    needs: validate-attribution
+    needs: [validate-attribution, verify]
     runs-on: ubuntu-24.04
     permissions:
       contents: write # create the version PR, tags and releases
