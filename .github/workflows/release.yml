@@ -38,28 +38,115 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci.yml
 
-  release:
+  # The jobs below split the release so that code from dependencies never runs
+  # where an OIDC token can be requested. Only `publish` has `id-token: write`, and
+  # it installs nothing. None of them restores a cache.
+  version-pr:
     needs: [validate-attribution, verify]
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
-      contents: write # create the version PR, tags and releases
+      contents: write # push the version branch
       pull-requests: write
-      id-token: write # OIDC: npm trusted publishing + provenance
+    outputs:
+      hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false # the action authenticates its own push
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: pnpm
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # No `publish` input: this step only opens or updates the version PR.
+      - name: Create or update the version PR
+        id: changesets
+        # v1 is a branch upstream, not a tag; this is the commit it pointed to.
+        # Stay on v1 while the repo uses @changesets/cli 2: action v2 requires
+        # CLI v3 and renames these inputs and outputs (publish-script,
+        # published-packages, ...). v2.1.2 failed every Release run after #130.
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
+        with:
+          version: pnpm version-packages
+          title: 'chore: version packages'
+          commit: 'chore: version packages'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build:
+    needs: version-pr
+    if: needs.version-pr.outputs.hasChangesets == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the packages
+        run: pnpm exec turbo run build --filter="./packages/*"
+
+      # Only the built files leave this job; `publish` takes the manifests and
+      # the rest from its own checkout.
+      - name: Collect the built files
+        run: |
+          for dir in packages/*/; do
+            mkdir -p "$RUNNER_TEMP/release-dist/$(basename "$dir")"
+            cp -R "${dir}dist" "$RUNNER_TEMP/release-dist/$(basename "$dir")/dist"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-dist
+          path: ${{ runner.temp }}/release-dist
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read # download the built files of this run
+      contents: write # create tags and GitHub releases
+      id-token: write # OIDC: npm trusted publishing + provenance
+    outputs:
+      publishedPackages: ${{ steps.publish.outputs.publishedPackages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
           registry-url: https://registry.npmjs.org
 
-      # Trusted publishing (OIDC) needs npm >= 11.5.1: `pnpm publish` packs and
-      # then runs the `npm` on PATH. Node 24.5.0 and later bundle npm >= 11.5.1,
+      # Trusted publishing (OIDC) needs npm >= 11.5.1: the publish step runs
+      # the `npm` on PATH. Node 24.5.0 and later bundle npm >= 11.5.1,
       # so nothing is installed here: an `npm install` would be an unpinned
       # download in the job that can publish (SCORECARD-REVIEW-2026-11, SC-M2).
       # This step only fails the job early if the bundled npm is ever older.
@@ -76,30 +163,82 @@ jobs:
             }
           ' "${npm_version}"
 
+      - name: Download the built files
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-dist --dir "$RUNNER_TEMP/release-dist"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish to npm and create the GitHub releases
+        id: publish
+        run: node scripts/publish-release.mjs "$RUNNER_TEMP/release-dist"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # One CycloneDX SBOM per package published in this run. Generating them
+  # installs dependencies and runs the generator, so that job only reads; the
+  # next one attaches the files and runs no dependency code.
+  # See scripts/release-sbom.mjs.
+  sbom:
+    needs: publish
+    if: needs.publish.outputs.publishedPackages != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Create release PR or publish to npm
-        id: changesets
-        # v1 is a branch upstream, not a tag; this is the commit it pointed to.
-        # Stay on v1 while the repo uses @changesets/cli 2: action v2 requires
-        # CLI v3 and renames these inputs and outputs (publish-script,
-        # published-packages, ...). v2.1.2 failed every Release run after #130.
-        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
-        with:
-          version: pnpm version-packages
-          publish: pnpm release
-          title: 'chore: version packages'
-          commit: 'chore: version packages'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_PROVENANCE: 'true'
-
-      # One CycloneDX SBOM per package published in this run, attached to that
-      # package's GitHub release (<name>@<version>). See scripts/release-sbom.mjs.
-      - name: Attach SBOMs to the GitHub releases
-        if: steps.changesets.outputs.published == 'true'
+      - name: Generate the SBOMs
         run: node scripts/release-sbom.mjs
         env:
+          SBOM_DRY_RUN: '1' # write the files, no GitHub calls
+          SBOM_OUT_DIR: ${{ runner.temp }}/sbom
+          PUBLISHED_PACKAGES: ${{ needs.publish.outputs.publishedPackages }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-sbom
+          path: ${{ runner.temp }}/sbom/*.cdx.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  attach-sbom:
+    needs: [publish, sbom]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # download the SBOMs of this run
+      contents: write # upload release assets
+    steps:
+      - name: Attach the SBOMs to the GitHub releases
+        shell: bash # pipefail: a failing jq must fail the step
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-sbom --dir "$RUNNER_TEMP/sbom"
+          jq -r '.[] | "\(.name) \(.version)"' <<<"$PUBLISHED_PACKAGES" |
+            while read -r name version; do
+              tag="$name@$version"
+              file="${name#@}"
+              file="${file/\//-}-$version.cdx.json"
+              assets="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+              if grep -qxF "$file" <<<"$assets"; then
+                echo "$tag already has $file"
+              else
+                gh release upload "$tag" "$RUNNER_TEMP/sbom/$file" --repo "$GITHUB_REPOSITORY"
+              fi
+            done
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PUBLISHED_PACKAGES: ${{ steps.changesets.outputs.publishedPackages }}
+          PUBLISHED_PACKAGES: ${{ needs.publish.outputs.publishedPackages }}

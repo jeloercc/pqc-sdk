@@ -4,7 +4,7 @@
  * attaches it to that package's GitHub release.
  *
  * Input: PUBLISHED_PACKAGES, the `publishedPackages` output of
- * changesets/action — a JSON array of { name, version }. It is read from the
+ * scripts/publish-release.mjs — a JSON array of { name, version }. It is read from the
  * environment and parsed as data; nothing from it reaches a shell.
  *
  * For each package:
@@ -36,7 +36,8 @@
  * dependency, so it does not appear as a separate component.
  *
  * SBOM_DRY_RUN=1 skips every GitHub call, the release check included, and
- * the upload (local testing). SBOM_OUT_DIR sets where the files go
+ * the upload: the release workflow uses it to generate the files in a job
+ * without write access and attaches them in another. SBOM_OUT_DIR sets where the files go
  * (default: sbom/ in the repo root).
  */
 
