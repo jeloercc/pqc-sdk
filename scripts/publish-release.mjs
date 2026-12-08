@@ -181,7 +181,7 @@ function command(file, args, input) {
 export function createIo({ env = process.env, run = command, fetchImpl = globalThis.fetch } = {}) {
   return {
     async isPublished({ name, version }) {
-      const url = `${REGISTRY}${name.replace('/', '%2F')}/${version}`;
+      const url = `${REGISTRY}${name.replaceAll('/', '%2F')}/${version}`;
       const response = await fetchImpl(url, { signal: AbortSignal.timeout(30_000) });
       if (response.status === 200) return true;
       if (response.status === 404) return false;

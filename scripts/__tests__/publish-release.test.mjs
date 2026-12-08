@@ -126,6 +126,16 @@ test('a dry run assembles every package and publishes nothing', async () => {
   assert.ok(existsSync(join(space.staging, 'core', 'package.json')));
 });
 
+test('asks the registry for the exact version, with the scope separator encoded', async () => {
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    return { status: 200 };
+  };
+  await createIo({ fetchImpl }).isPublished({ name: '@pqc-sdk/core', version: '1.0.0' });
+  assert.deepEqual(urls, ['https://registry.npmjs.org/@pqc-sdk%2Fcore/1.0.0']);
+});
+
 test('only a 404 means unpublished', async () => {
   const answer = (status) =>
     createIo({ fetchImpl: async () => ({ status }) }).isPublished({
