@@ -81,6 +81,39 @@ describe('SLH-DSA-SHA2-128s (FIPS 205, opt-in)', { timeout: SLH_DSA_TIMEOUT_MS }
     ).rejects.toMatchObject({ code: 'INVALID_CONTEXT' });
   });
 
+  it('rejects an oversized context with INVALID_CONTEXT from sign, before any randomness is drawn', async () => {
+    const getRandomValues = vi.fn(<T extends ArrayBufferView>(target: T) => target);
+    vi.stubGlobal('crypto', { subtle: globalThis.crypto.subtle, getRandomValues });
+
+    await expect(
+      pqc.sign(message, pair.secretKey, { context: new Uint8Array(256) }),
+    ).rejects.toMatchObject({ code: 'INVALID_CONTEXT' });
+    expect(getRandomValues).not.toHaveBeenCalled();
+  });
+
+  it.each(['throw', 'absent', 'short'] as const)(
+    'reports RBG_FAILURE and yields no key when the RBG fails during key generation (%s)',
+    async (mode) => {
+      const real = globalThis.crypto;
+      vi.stubGlobal(
+        'crypto',
+        mode === 'absent'
+          ? {}
+          : {
+              subtle: real.subtle,
+              getRandomValues: (target: Uint8Array) => {
+                if (mode === 'throw') throw new Error('Synthetic private host message');
+                return target.subarray(0, 0);
+              },
+            },
+      );
+
+      await expect(pqc.keys.generate({ algorithm: ALGORITHM })).rejects.toMatchObject({
+        code: 'RBG_FAILURE',
+      });
+    },
+  );
+
   it('does not accept an ML-DSA signature or key in place of an SLH-DSA one', async () => {
     const mlDsa = await pqc.keys.generate({ algorithm: 'ml-dsa-65' });
     const mlDsaSignature = await pqc.sign(message, mlDsa.secretKey);

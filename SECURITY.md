@@ -63,7 +63,7 @@ for ML-DSA-65, and signing that takes seconds in pure JS; verification is in
 the same order of magnitude as ML-DSA-65. It is **not** in `FIPS_ALGORITHMS`:
 the rows of
 [`docs/compliance/FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md)
-that bear on it are `NOT EVALUATED`, so no FIPS 205 conformance is claimed;
+that bear on it include 3 `NONCONFORMING` findings, so no FIPS 205 conformance is claimed;
 §1.3 there records the history of the scope decision.
 **ML-DSA-65 remains the recommended signature algorithm**, and a consumer with
 a regulatory SLH-DSA requirement likely needs a CMVP-validated module rather
