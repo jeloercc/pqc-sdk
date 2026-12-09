@@ -37,6 +37,22 @@ CNSA 2.0 requires the highest parameter sets (ML-KEM-1024, ML-DSA-87). For
 general use outside NSS, NIST endorses the parameters this SDK uses by default
 (ML-KEM-768, ML-DSA-65), the standard security/size balance.
 
+The defaults are therefore not CNSA 2.0 choices. Select its parameter sets
+explicitly with `CNSA2_ALGORITHMS`:
+
+```ts
+import { CNSA2_ALGORITHMS, pqc } from '@pqc-sdk/core';
+
+const [kem, signature] = CNSA2_ALGORITHMS; // 'ml-kem-1024', 'ml-dsa-87'
+const recipient = await pqc.keys.generate({ algorithm: kem });
+const signer = await pqc.keys.generate({ algorithm: signature });
+```
+
+The constant selects parameters and restricts nothing; it is not a CNSA 2.0
+compliance claim. The SDK is not a validated cryptographic module, CNSA 2.0 also
+covers symmetric, hash and firmware-signing algorithms, and compliance of a
+system is for its owner to assess.
+
 ### NIST IR 8547 (the entire US federal government, and de facto the industry)
 
 - **2030–2031**: RSA, ECDSA, ECDH and DSA become **deprecated**.
