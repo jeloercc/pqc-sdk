@@ -279,6 +279,21 @@ reasoning behind TLS `X25519MLKEM768`, Signal's PQXDH, and the BSI/ANSSI
 hybrid recommendations. Use `ml-kem-768` when FIPS certification scope or
 binary size dominate.
 
+**CNSA 2.0 parameter sets.** The defaults are not CNSA 2.0 choices. To use the
+ones it specifies, select them explicitly:
+
+```ts
+import { CNSA2_ALGORITHMS, pqc } from '@pqc-sdk/core';
+
+const [kem, signature] = CNSA2_ALGORITHMS; // 'ml-kem-1024', 'ml-dsa-87'
+const recipient = await pqc.keys.generate({ algorithm: kem });
+const signer = await pqc.keys.generate({ algorithm: signature });
+```
+
+`CNSA2_ALGORITHMS` selects parameters only. It is not a compliance claim: this
+SDK is not a validated cryptographic module, and CNSA 2.0 covers more than these
+two algorithms.
+
 ---
 
 ## How this is verified
