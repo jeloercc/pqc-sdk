@@ -138,7 +138,7 @@ measures unconstrained tool calling, the way most deployments run it.
 
 - This private eval requires Node.js 22 or later because its OpenAI provider
   dependencies require it. Use Node.js 24 to run the eval. Public SDK packages
-  retain their Node.js 20 minimum.
+  retain their Node.js 20.19 minimum.
 - The eval pins `@langchain/core` to `1.5.1` and `@langchain/openai` to `1.8.5`.
   The provider requires Core `^1.5.0`, and `@pqc-sdk/langchain` uses Core
   `^1.5.1` as its development dependency, allowing a shared workspace resolution.

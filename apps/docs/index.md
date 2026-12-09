@@ -19,7 +19,7 @@ features:
     details: pqc.encrypt and you're done. Safe defaults chosen for you — the one decision worth making, hybrid vs pure ML-KEM, is documented rather than hidden.
   - icon: 🌍
     title: Runs everywhere
-    details: Node 20+, Cloudflare Workers, Deno and React Native — each verified by running the roundtrip there. No WASM, no native addons; ~26-28 KB gzip bundled, depending on what you import.
+    details: Node 20.19+ / 22.12+, Cloudflare Workers, Deno and React Native — each verified by running the roundtrip there. No WASM, no native addons; ~26-28 KB gzip bundled, depending on what you import.
   - icon: ✅
     title: Verified, and specific about how
     details: Official NIST ACVP vectors, golden wire-format vectors, parser fuzzing, property tests and a streaming mutation matrix — each one a file you can read.
