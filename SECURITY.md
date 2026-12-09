@@ -138,7 +138,7 @@ generator behind `crypto.getRandomValues`, which belongs to the host runtime:
 
 | Runtime                          | Randomness API resolved at run time                                                |
 | -------------------------------- | ---------------------------------------------------------------------------------- |
-| Node 20+                         | `globalThis.crypto.getRandomValues` (Web Crypto, backed by OpenSSL's `RAND_bytes`) |
+| Node 20.19+ / 22.12+             | `globalThis.crypto.getRandomValues` (Web Crypto, backed by OpenSSL's `RAND_bytes`) |
 | Deno                             | `globalThis.crypto.getRandomValues`                                                |
 | Cloudflare Workers               | `globalThis.crypto.getRandomValues` (workerd)                                      |
 | Hermes standalone (example only) | **`Math.random`** — see below                                                      |
@@ -177,7 +177,7 @@ skip new majors of a few development tools, each of which has to be migrated
 by hand:
 
 - `vitest` and `@vitest/*`: vitest 5 needs Node >= 22.12 and the packages
-  support Node >= 20.
+  support Node >= 20.19.
 - `@changesets/cli` and `changesets/action`: each new major needs the other,
   so they move together with `release.yml`.
 - `@babel/*`: the Hermes example's build needs every Babel package on the

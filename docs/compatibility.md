@@ -5,7 +5,7 @@ roundtrip with ML-KEM-768 + AES-256-GCM), verified on the dates in each row.
 
 | Runtime              | Tested version             | Result              | Required flags/config                                                        |
 | -------------------- | -------------------------- | ------------------- | ---------------------------------------------------------------------------- |
-| Node                 | 24.11 (target ≥20)         | ✅                  | None                                                                         |
+| Node                 | 24.11 (target ≥20.19)      | ✅                  | None                                                                         |
 | Deno                 | 2.8.2                      | ✅                  | Import map until published; `--allow-read`                                   |
 | Cloudflare Workers   | wrangler 4 / local workerd | ✅                  | None — does not require `nodejs_compat`                                      |
 | Hermes (RN's engine) | standalone CLI 0.12        | ✅ engine validated | `crypto.getRandomValues` polyfill; transpile `class` (Metro does this in RN) |

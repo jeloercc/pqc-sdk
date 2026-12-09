@@ -26,7 +26,7 @@ project has not had and does not claim.
 
 ## Running the repo
 
-Requirements: Node 20+ and pnpm (the exact version is in the `packageManager`
+Requirements: Node 20.19+ / 22.12+ and pnpm (the exact version is in the `packageManager`
 field of `package.json`; `corepack enable` is enough).
 
 ```bash
