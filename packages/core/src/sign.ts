@@ -137,6 +137,15 @@ export async function sign<A extends SignatureAlgorithm>(
  * a signature public key at all (wrong algorithm, wrong use, unknown
  * algorithm) or when the context string exceeds 255 bytes.
  *
+ * An oversized context is reported as a `PqcError` with code `INVALID_CONTEXT`,
+ * not as `false`. This is deliberate, and differs from FIPS 205 Algorithms 24
+ * and 25, which return `false` in that case (see
+ * `docs/compliance/FIPS-205-MATRIX.md` §3.8). A public key of the wrong length
+ * is checked first, so that combination returns `false`. If the context comes
+ * from untrusted input, check its length or catch the error.
+ *
+ * @throws {PqcError} `INVALID_CONTEXT` when `options.context` exceeds 255 bytes.
+ *
  * @example
  * ```ts
  * import { pqc } from '@pqc-sdk/core';
