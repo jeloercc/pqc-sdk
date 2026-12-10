@@ -8,6 +8,10 @@ Standard_ (NIST, August 2024)
 vendored into `packages/core/src/vendor/ml-kem/` — see §1.3
 **Assessment date:** 2026-09-07 (initial), 2026-09-07 (corrective pass), 2026-09-09
 (corrective pass — see §4.4); cleanup/evidence follow-up 2026-11-21.
+
+> The dependency pin moved to 0.8.0 on 2026-12-10; the vendored ML-KEM sources are still 0.7.1,
+> with two 0.8.0 fixes carried over (see the vendor NOTICE.md). Rows were not re-assessed.
+
 **Method:** source analysis, independent public sample comparisons and controlled buffer
 observations. Buffer observations establish visible writes, not physical erasure or
 compiled constant-time execution. Rows recorded as CONFORMING on the strength of a

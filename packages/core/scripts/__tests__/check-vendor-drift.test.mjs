@@ -1,11 +1,17 @@
 import { Buffer } from 'node:buffer';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { URL } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { PACKAGE, evaluateDrift, sha256 } from '../check-vendor-drift.mjs';
+import {
+  PACKAGE,
+  evaluateDrift,
+  recordedVersionFromNotice,
+  sha256,
+} from '../check-vendor-drift.mjs';
 
 /**
  * Builds a minimal packages/core-shaped fixture: a package.json pinning
@@ -161,6 +167,35 @@ describe('check-vendor-drift: evaluateDrift', () => {
     expect(result.reportBody).not.toContain('`_crystals.ts`: recorded');
     expect(result.reportBody).not.toContain('`utils.ts`: recorded');
     expect(result.reportBody).not.toContain('`ml-dsa.ts`: recorded');
+  });
+
+  it('checks digests against the vendored version, not the newer pin', () => {
+    const { coreDir, upstream } = makeFixture('0.8.0');
+    fixtureDirs.push(coreDir);
+    const noticePath = join(coreDir, 'src/vendor/ml-kem/NOTICE.md');
+    appendFileSync(noticePath, '| Version vendored    | **0.7.1** (exact) |\n');
+
+    const fetchedVersions = new Set();
+    const result = evaluateDrift({
+      coreDir,
+      pin: '0.8.0',
+      fetchLatestVersion: () => '0.8.0',
+      fetchPristineSource: (version, ...args) => {
+        fetchedVersions.add(version);
+        return stubFetcherFor(upstream)(version, ...args);
+      },
+      repo: 'jeloercc/pqc-sdk',
+    });
+
+    expect([...fetchedVersions]).toEqual(['0.7.1']);
+    expect(result.hasDrift).toBe(false);
+    expect(result.reportBody).toContain('Vendored sources are still at `0.7.1`');
+  });
+
+  it('reads the vendored version from the real NOTICE.md', () => {
+    const notice = new URL('../../src/vendor/ml-kem/NOTICE.md', import.meta.url);
+
+    expect(recordedVersionFromNotice(notice)).toBe('0.7.1');
   });
 
   it('never invokes the real npm-hitting fetchers when stubs are supplied', () => {
