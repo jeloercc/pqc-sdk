@@ -10,6 +10,8 @@ export type { ExpectedKey, GenerateOptions } from './keys.js';
 export type { StreamOptions } from './stream.js';
 export type {
   Algorithm,
+  DecryptOptions,
+  EncryptOptions,
   KemAlgorithm,
   KeyPair,
   KeyUse,
