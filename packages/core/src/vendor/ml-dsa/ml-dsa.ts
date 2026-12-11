@@ -3,7 +3,7 @@
  * VENDORED — do not edit to "improve" it. Keep the diff against upstream minimal.
  *
  * Source package : @noble/post-quantum
- * Version        : 0.7.1 (exact, as pinned in packages/core/package.json)
+ * Version        : 0.7.1 (exact; the npm dependency pin may be newer, see NOTICE.md)
  * Upstream file  : src/ml-dsa.ts
  * Upstream repo  : https://github.com/paulmillr/noble-post-quantum
  * License        : MIT (c) 2024 Paul Miller — full text in ../ml-kem/NOTICE.md

@@ -4,7 +4,7 @@ name: Vendor drift check
 # or any file under packages/core/src/vendor/, and never opens a PR. It opens
 # (or updates) a single tracking issue when @noble/post-quantum has a newer
 # release than the pin, or when a vendored file's recorded pristine-copy
-# digest no longer matches a fresh fetch of upstream at the pinned version.
+# digest no longer matches a fresh fetch of upstream at the vendored version.
 # Re-vendoring stays a manual, reviewed process — see
 # packages/core/src/vendor/ml-kem/NOTICE.md.
 on:

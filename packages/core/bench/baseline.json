@@ -1,59 +1,59 @@
 {
-  "generatedAt": "2026-09-03T16:50:22.758Z",
-  "commit": "3ff2652cad359e87749357100f0292055d75b058",
+  "generatedAt": "2026-12-10T17:43:41.939Z",
+  "commit": "f2685d89ef5e8d87252cc090d28dd1f2146dc747",
   "runner": "ubuntu24",
   "node": "20.20.2",
   "benchmarks": {
     "ml-kem-768 > keygen": {
-      "mean": 0.6522
+      "mean": 0.5592
     },
     "ml-kem-768 > encrypt 1KiB": {
-      "mean": 0.7966
+      "mean": 0.8081
     },
     "ml-kem-768 > encrypt 100KiB": {
-      "mean": 2.6431
+      "mean": 2.8207
     },
     "ml-kem-768 > decrypt 1KiB": {
-      "mean": 1.0402
+      "mean": 0.9523
     },
     "ml-kem-768 > decrypt 100KiB": {
-      "mean": 2.957
+      "mean": 3.0139
     },
     "x-wing > keygen": {
-      "mean": 1.5594
+      "mean": 1.0402
     },
     "x-wing > encrypt 1KiB": {
-      "mean": 3.3093
+      "mean": 3.1959
     },
     "x-wing > encrypt 100KiB": {
-      "mean": 5.1452
+      "mean": 4.8603
     },
     "x-wing > decrypt 1KiB": {
-      "mean": 3.3823
+      "mean": 3.1043
     },
     "x-wing > decrypt 100KiB": {
-      "mean": 5.2232
+      "mean": 5.1675
     },
     "ml-dsa-65 > keygen": {
-      "mean": 2.1879
+      "mean": 2.0123
     },
     "ml-dsa-65 > sign 1KiB": {
-      "mean": 12.0505
+      "mean": 9.7556
     },
     "ml-dsa-65 > verify 1KiB": {
-      "mean": 2.5359
+      "mean": 2.2427
     },
     "ml-kem-768 streaming > encryptStream 1MiB (default 64KiB chunks)": {
-      "mean": 20.7847
+      "mean": 22.8956
     },
     "ml-kem-768 streaming > decryptStream 1MiB (default 64KiB chunks)": {
-      "mean": 21.388
+      "mean": 23.1096
     },
     "x-wing streaming > encryptStream 1MiB (default 64KiB chunks)": {
-      "mean": 23.1575
+      "mean": 24.5976
     },
     "x-wing streaming > decryptStream 1MiB (default 64KiB chunks)": {
-      "mean": 23.579
+      "mean": 25.4563
     }
   }
 }

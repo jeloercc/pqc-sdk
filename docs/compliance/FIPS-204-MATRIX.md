@@ -8,6 +8,10 @@ package — **not** vendored, unlike ML-KEM (see §1.3)
 **Assessment dates:** 2026-09-08 (registry pass — Phase 1, Stage 2); 2026-09-08
 (conformity pass — Phase 2); 2026-09-08 (corrective pass — F204-08); 2026-09-09
 (corrective pass — F204-01, F204-04 — see §4.4)
+
+> The dependency pin moved to 0.8.0 on 2026-12-10; the vendored ML-DSA sources are still 0.7.1.
+> Rows were not re-assessed.
+
 **Method:** static source analysis of `packages/core/src` and of the pinned provider,
 supplemented by direct runtime probes against the built `dist` for rows where reading alone
 could not settle behaviour (F204-06/07, F204-08 — see §3.3, §3.4). The registry and
