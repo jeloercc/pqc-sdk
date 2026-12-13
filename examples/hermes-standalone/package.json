@@ -11,9 +11,9 @@
     "@pqc-sdk/core": "workspace:*"
   },
   "devDependencies": {
-    "@babel/cli": "^7.29.7",
-    "@babel/core": "^7.29.13",
-    "@babel/plugin-transform-classes": "^7.29.11",
+    "@babel/cli": "^7.29.17",
+    "@babel/core": "^7.29.17",
+    "@babel/plugin-transform-classes": "^7.29.17",
     "esbuild": "^0.28.2"
   }
 }
