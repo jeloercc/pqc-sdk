@@ -1,6 +1,7 @@
 import { isBytes } from '@noble/hashes/utils.js';
 import { slh_dsa_sha2_128s } from '@noble/post-quantum/slh-dsa.js';
 
+import { mldsa65_ed25519 } from './composite.js';
 import { PqcError, truncateForError } from './errors.js';
 // ML-KEM and ML-DSA resolve to vendored copies of @noble/post-quantum 0.7.1, not to the npm
 // package. Four FIPS corrections live inside the primitives, and the published `dist`
@@ -179,6 +180,17 @@ export const SIGNATURE_ALGORITHMS: Record<SignatureAlgorithm, SignerSpec> = {
     secretKeyLength: 64,
     signatureLength: 7856,
     signingRandomnessLength: 16,
+  },
+  // Composite ML-DSA-65 + Ed25519 (RFC 10073, id-MLDSA65-Ed25519-SHA512): both halves must
+  // verify. Seed and secret key are mldsaSeed(32) || edSK(32); the randomness is ML-DSA's.
+  'mldsa65-ed25519': {
+    kind: 'signer',
+    signer: mldsa65_ed25519,
+    seedLength: 64,
+    publicKeyLength: 1984,
+    secretKeyLength: 64,
+    signatureLength: 3373,
+    signingRandomnessLength: 32,
   },
 };
 

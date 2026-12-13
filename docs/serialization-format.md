@@ -36,12 +36,12 @@ pqcv1.<algorithm>.<use>.<base64url>
 Four segments joined by `.` (exactly 3 dots — the base64url alphabet cannot
 contain `.`):
 
-| Segment   | Values                                                                                                                        | Notes                                         |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| version   | `pqcv1`                                                                                                                       | Literal prefix; the format's namespace        |
-| algorithm | `ml-kem-512` \| `ml-kem-768` \| `ml-kem-1024` \| `ml-dsa-44` \| `ml-dsa-65` \| `ml-dsa-87` \| `slh-dsa-sha2-128s` \| `x-wing` | FIPS 203 / FIPS 204 / FIPS 205 / X-Wing draft |
-| use       | `public` \| `secret`                                                                                                          |                                               |
-| key bytes | base64url (see §5)                                                                                                            | Raw key bytes, no framing                     |
+| Segment   | Values                                                                                                                                             | Notes                                     |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| version   | `pqcv1`                                                                                                                                            | Literal prefix; the format's namespace    |
+| algorithm | `ml-kem-512` \| `ml-kem-768` \| `ml-kem-1024` \| `ml-dsa-44` \| `ml-dsa-65` \| `ml-dsa-87` \| `slh-dsa-sha2-128s` \| `mldsa65-ed25519` \| `x-wing` | FIPS 203 / 204 / 205 / RFC 10073 / X-Wing |
+| use       | `public` \| `secret`                                                                                                                               |                                           |
+| key bytes | base64url (see §5)                                                                                                                                 | Raw key bytes, no framing                 |
 
 The `pqcv1` prefix names the _token_ format, not the envelope version — an
 `x-wing` key serializes as a `pqcv1` token and produces v2 envelopes.
@@ -57,6 +57,7 @@ Exact decoded byte lengths (also enforced on deserialize):
 | `ml-dsa-65`         | 1952   | 4032   |
 | `ml-dsa-87`         | 2592   | 4896   |
 | `slh-dsa-sha2-128s` | 32     | 64     |
+| `mldsa65-ed25519`   | 1984   | 64     |
 | `x-wing`            | 1216   | 32     |
 
 Key bytes are the FIPS 203/204 encodings as produced by `@noble/post-quantum`
@@ -64,9 +65,38 @@ Key bytes are the FIPS 203/204 encodings as produced by `@noble/post-quantum`
 key is `SK.seed‖SK.prf‖PK.seed‖PK.root` (FIPS 205 §9.1), so it embeds the
 public key. `serialize(deserialize(t)) === t`
 holds for every valid token (canonical encoding, locked by the golden tests).
+
 X-Wing keys (draft-connolly-cfrg-xwing-kem-10 §5.2) are the draft encodings:
 public = `pk_M(1184) ‖ pk_X(32)`, secret = the 32-byte seed that _is_ the
 decapsulation key.
+
+### 1.1 Composite signature `mldsa65-ed25519` (RFC 10073)
+
+`id-MLDSA65-Ed25519-SHA512`. Keys and signatures are the RFC's plain
+concatenations, split at fixed offsets, with no framing:
+
+| Value      | Layout                                  | Bytes            |
+| ---------- | --------------------------------------- | ---------------- |
+| public key | ML-DSA-65 public key ‖ Ed25519 key      | 1952 + 32 = 1984 |
+| secret key | ML-DSA-65 seed ξ ‖ Ed25519 private key  | 32 + 32 = 64     |
+| signature  | ML-DSA-65 signature ‖ Ed25519 signature | 3309 + 64 = 3373 |
+
+Unlike the `ml-dsa-*` keys, the ML-DSA half of the secret key is the 32-byte
+seed, not the expanded `sk`. Both halves sign the same message representative:
+
+```
+M' = "CompositeAlgorithmSignatures2025" ‖ "COMPSIG-MLDSA65-Ed25519-SHA512"
+     ‖ len(ctx) (1 byte) ‖ ctx ‖ SHA-512(M)
+```
+
+ML-DSA-65 signs `M'` with the label `COMPSIG-MLDSA65-Ed25519-SHA512` as its
+context string; Ed25519 (RFC 8032, pure) signs `M'`. A signature is valid only
+if both halves verify. Ed25519 verification is strict (non-canonical encodings
+and small-order public keys are rejected).
+
+The composite is not strongly unforgeable (RFC 10073 §9.2.2): breaking one half
+allows a second valid signature for an already signed message. Neither half of
+the key may be used outside this algorithm.
 
 ## 2. Hybrid ciphertext (binary)
 
@@ -157,7 +187,8 @@ accepted side by side.
 Output of `pqc.sign`: the raw signature exactly as the standard encodes it
 (hedged/randomized signing) — for ML-DSA (FIPS 204), 2420 bytes for
 ML-DSA-44, **3309 bytes** for ML-DSA-65, 4627 bytes for ML-DSA-87; for the
-opt-in SLH-DSA-SHA2-128s (FIPS 205), 7856 bytes. No SDK framing, no version byte — the
+opt-in SLH-DSA-SHA2-128s (FIPS 205), 7856 bytes; for `mldsa65-ed25519`
+(RFC 10073, §1.1), 3373 bytes. No SDK framing, no version byte — the
 format is owned by the standard, not by this SDK. The optional signing
 context (≤ 255 bytes) is _not_ embedded; callers transport it alongside the
 message.
