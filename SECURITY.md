@@ -47,29 +47,36 @@ AES-256-GCM from [`@noble/ciphers`](https://github.com/paulmillr/noble-ciphers),
 X25519 from `@noble/curves` and hashing from `@noble/hashes` (all used as
 published). Vulnerabilities in those should be reported to their maintainers.
 
-**Not implemented (deliberate scope decision, not oversight):** SLH-DSA
-(FIPS 205). Recorded with dates and reasoning in
-[`docs/compliance/FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md).
-Three factors drove it, verified against FIPS 205 Table 2 rather than
-estimated: signature size (7,856 bytes for SLH-DSA-128s up to 49,856 bytes
-for SLH-DSA-256f, versus 3,309 bytes for ML-DSA-65 — 2.4×–15× larger); the
-pure-JS performance cost of SPHINCS+'s tens-of-thousands-of-hash-invocations
-signing/verification path, which has no native acceleration here or in
-`@noble/post-quantum`; and use-case fit — SLH-DSA is a hedge against a
-lattice cryptanalytic break, aimed at firmware signing and long-lived roots
-of trust, not the request/response and file-level use this SDK targets.
-**ML-DSA-65 is the recommended signature algorithm.** A consumer with a
-genuine SLH-DSA requirement likely needs a CMVP-validated module rather than
-a self-assessed JS library — see the threat model below for what
-"self-assessed" means in this repo. Reopenable on a concrete use case.
+**SLH-DSA (FIPS 205): one parameter set, opt-in only.** SLH-DSA-SHA2-128s
+(`slh-dsa-sha2-128s`) is available when a caller asks for it by name; no
+default changes, and the other 11 FIPS 205 parameter sets are not
+implemented. It gives signatures a hash-based alternative to ML-DSA: every
+signature this SDK produced before depended on ML-DSA alone, while the
+2026-12-02 ONCD/NSA/CISA joint statement calls for an expedited post-quantum
+transition and public reports describe a theoretical quantum algorithm against
+structured-lattice problems (no practical effect today; not assessed in this
+repository). The primitive is `slh_dsa_sha2_128s` from `@noble/post-quantum`
+0.8.0, **used unmodified** — defects in it belong upstream, while how this SDK
+wraps it (key handling, hedged `addrnd` sampling, context checks, error
+mapping) is in scope here. Costs: a 7,856-byte signature versus 3,309 bytes
+for ML-DSA-65, and signing that takes seconds in pure JS; verification is in
+the same order of magnitude as ML-DSA-65. It is **not** in `FIPS_ALGORITHMS`:
+the rows of
+[`docs/compliance/FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md)
+that bear on it are `NOT EVALUATED`, so no FIPS 205 conformance is claimed;
+§1.3 there records the history of the scope decision.
+**ML-DSA-65 remains the recommended signature algorithm**, and a consumer with
+a regulatory SLH-DSA requirement likely needs a CMVP-validated module rather
+than a self-assessed JS library — see the threat model below for what
+"self-assessed" means in this repo.
 
 ## Threat model: known limits
 
 So you can assess whether the SDK fits your case:
 
 - `@noble/post-quantum` has no independent audit yet. Its most recent
-  self-audit (Apr 2026) covered 0.6.1; we now pin 0.7.1, which post-dates
-  that self-audit.
+  self-audit (Apr 2026) covered 0.6.1; we now pin 0.8.0, and the vendored
+  ML-KEM and ML-DSA copies are 0.7.1. Both post-date that self-audit.
 - As with any JavaScript implementation, there are no strict constant-time
   execution guarantees; local side-channel attacks are outside the threat
   model.

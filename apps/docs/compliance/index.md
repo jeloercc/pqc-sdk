@@ -16,11 +16,11 @@ directory, which stays the canonical copy — edit there, not here. The
 [README](https://github.com/jeloercc/pqc-sdk#fips-203204205-conformance-self-assessment)
 carries a shorter summary of the same findings.
 
-| Matrix                           | Standard        | Requirements | Status                                                    |
-| -------------------------------- | --------------- | ------------ | --------------------------------------------------------- |
-| [FIPS 203 (ML-KEM)](./fips-203)  | ML-KEM-768      | 21           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                      |
-| [FIPS 204 (ML-DSA)](./fips-204)  | ML-DSA-44/65/87 | 22           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                      |
-| [FIPS 205 (SLH-DSA)](./fips-205) | SLH-DSA         | 21           | All `NOT APPLICABLE` — not implemented, by scope decision |
+| Matrix                           | Standard                   | Requirements | Status                                               |
+| -------------------------------- | -------------------------- | ------------ | ---------------------------------------------------- |
+| [FIPS 203 (ML-KEM)](./fips-203)  | ML-KEM-768                 | 21           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                 |
+| [FIPS 204 (ML-DSA)](./fips-204)  | ML-DSA-44/65/87            | 22           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                 |
+| [FIPS 205 (SLH-DSA)](./fips-205) | SLH-DSA-SHA2-128s (opt-in) | 21           | 18 `NOT EVALUATED`; 3 `NOT APPLICABLE` (HashSLH-DSA) |
 
 **What was found, and fixed.** Six findings were opened as `NONCONFORMING`
 across the first two matrices and closed by an actual code change: two
@@ -39,8 +39,10 @@ Cryptographic Module Validation Program or Cryptographic Algorithm
 Validation Program. Most `INDETERMINATE` rows depend on the host
 platform's random-bit generator — a property of whatever runs
 `crypto.getRandomValues` on the deploying platform, not visible to this
-assessment — and cannot be settled from inside a library. SLH-DSA (FIPS 205) is deliberately unimplemented, not an unexamined gap; see the FIPS 205
-matrix for the scope decision and its reasoning.
+assessment — and cannot be settled from inside a library. SLH-DSA (FIPS 205)
+is implemented for one parameter set, SLH-DSA-SHA2-128s, as an explicit
+opt-in; its matrix rows are not yet evaluated, so it carries no conformance
+claim. See the FIPS 205 matrix for the history of the scope decision.
 
 None of the three matrices' row counts should be read as a score. Each
 matrix's own §4.1 says so explicitly: an empty `NONCONFORMING` column is not

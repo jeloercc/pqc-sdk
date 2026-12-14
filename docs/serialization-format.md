@@ -36,30 +36,33 @@ pqcv1.<algorithm>.<use>.<base64url>
 Four segments joined by `.` (exactly 3 dots — the base64url alphabet cannot
 contain `.`):
 
-| Segment   | Values                                                                                                 | Notes                                  |
-| --------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------- |
-| version   | `pqcv1`                                                                                                | Literal prefix; the format's namespace |
-| algorithm | `ml-kem-512` \| `ml-kem-768` \| `ml-kem-1024` \| `ml-dsa-44` \| `ml-dsa-65` \| `ml-dsa-87` \| `x-wing` | FIPS 203 / FIPS 204 / X-Wing draft     |
-| use       | `public` \| `secret`                                                                                   |                                        |
-| key bytes | base64url (see §5)                                                                                     | Raw key bytes, no framing              |
+| Segment   | Values                                                                                                                        | Notes                                         |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| version   | `pqcv1`                                                                                                                       | Literal prefix; the format's namespace        |
+| algorithm | `ml-kem-512` \| `ml-kem-768` \| `ml-kem-1024` \| `ml-dsa-44` \| `ml-dsa-65` \| `ml-dsa-87` \| `slh-dsa-sha2-128s` \| `x-wing` | FIPS 203 / FIPS 204 / FIPS 205 / X-Wing draft |
+| use       | `public` \| `secret`                                                                                                          |                                               |
+| key bytes | base64url (see §5)                                                                                                            | Raw key bytes, no framing                     |
 
 The `pqcv1` prefix names the _token_ format, not the envelope version — an
 `x-wing` key serializes as a `pqcv1` token and produces v2 envelopes.
 
 Exact decoded byte lengths (also enforced on deserialize):
 
-| Algorithm     | public | secret |
-| ------------- | ------ | ------ |
-| `ml-kem-512`  | 800    | 1632   |
-| `ml-kem-768`  | 1184   | 2400   |
-| `ml-kem-1024` | 1568   | 3168   |
-| `ml-dsa-44`   | 1312   | 2560   |
-| `ml-dsa-65`   | 1952   | 4032   |
-| `ml-dsa-87`   | 2592   | 4896   |
-| `x-wing`      | 1216   | 32     |
+| Algorithm           | public | secret |
+| ------------------- | ------ | ------ |
+| `ml-kem-512`        | 800    | 1632   |
+| `ml-kem-768`        | 1184   | 2400   |
+| `ml-kem-1024`       | 1568   | 3168   |
+| `ml-dsa-44`         | 1312   | 2560   |
+| `ml-dsa-65`         | 1952   | 4032   |
+| `ml-dsa-87`         | 2592   | 4896   |
+| `slh-dsa-sha2-128s` | 32     | 64     |
+| `x-wing`            | 1216   | 32     |
 
 Key bytes are the FIPS 203/204 encodings as produced by `@noble/post-quantum`
-(`ek`/`dk` for ML-KEM, `pk`/`sk` for ML-DSA). `serialize(deserialize(t)) === t`
+(`ek`/`dk` for ML-KEM, `pk`/`sk` for ML-DSA and SLH-DSA). The SLH-DSA secret
+key is `SK.seed‖SK.prf‖PK.seed‖PK.root` (FIPS 205 §9.1), so it embeds the
+public key. `serialize(deserialize(t)) === t`
 holds for every valid token (canonical encoding, locked by the golden tests).
 X-Wing keys (draft-connolly-cfrg-xwing-kem-10 §5.2) are the draft encodings:
 public = `pk_M(1184) ‖ pk_X(32)`, secret = the 32-byte seed that _is_ the
@@ -151,9 +154,10 @@ accepted side by side.
 
 ## 3. Signature (binary)
 
-Output of `pqc.sign`: the raw ML-DSA signature exactly as FIPS 204 encodes it
-(hedged/randomized signing) — 2420 bytes for ML-DSA-44, **3309 bytes** for
-ML-DSA-65, 4627 bytes for ML-DSA-87. No SDK framing, no version byte — the
+Output of `pqc.sign`: the raw signature exactly as the standard encodes it
+(hedged/randomized signing) — for ML-DSA (FIPS 204), 2420 bytes for
+ML-DSA-44, **3309 bytes** for ML-DSA-65, 4627 bytes for ML-DSA-87; for the
+opt-in SLH-DSA-SHA2-128s (FIPS 205), 7856 bytes. No SDK framing, no version byte — the
 format is owned by the standard, not by this SDK. The optional signing
 context (≤ 255 bytes) is _not_ embedded; callers transport it alongside the
 message.
