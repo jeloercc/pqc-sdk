@@ -9,11 +9,14 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
   type Algorithm,
+  CNSA2_ALGORITHMS,
   FIPS_ALGORITHMS,
   PqcError,
   type PqcKey,
+  type Profile,
   SUPPORTED_ALGORITHMS,
   pqc,
+  requireProfileAlgorithm,
 } from '@pqc-sdk/core';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 
@@ -26,6 +29,11 @@ export interface HandlerContext {
   readonly keyStore: KeyStore;
   /** Whether `pqc_sign` may be called. */
   readonly enableSign: boolean;
+  /**
+   * Usage profile (`PQC_PROFILE`). When set, every tool uses `pqc.profile(...)`: keys and
+   * algorithms outside the profile fail with `PROFILE_VIOLATION`. Undefined: unchanged.
+   */
+  readonly profile?: Profile;
   /** Undefined permits all keys; an empty set denies every key. */
   readonly decryptKeyIds?: ReadonlySet<string>;
   readonly signKeyIds?: ReadonlySet<string>;
@@ -138,9 +146,16 @@ export async function handleTool(
         );
       }
     }
+    // The profile's API has the shape of `pqc`'s; the handlers cast their calls as before.
+    const api = (context.profile === undefined ? pqc : pqc.profile(context.profile)) as typeof pqc;
     switch (name) {
       case 'pqc_keygen': {
-        const algorithm = optionalString(args, 'algorithm') ?? 'x-wing';
+        const algorithm =
+          optionalString(args, 'algorithm') ??
+          (context.profile === undefined ? 'x-wing' : 'ml-kem-1024');
+        if (context.profile !== undefined) {
+          requireProfileAlgorithm(context.profile, algorithm);
+        }
         // The keystore passes the name to pqc.keys.generate, whose runtime
         // check surfaces UNSUPPORTED_ALGORITHM for anything unknown.
         const info = await context.keyStore.generate(algorithm as Algorithm);
@@ -148,7 +163,16 @@ export async function handleTool(
       }
 
       case 'pqc_list_keys': {
-        return ok({ keys: await context.keyStore.list() });
+        const keys = await context.keyStore.list();
+        // Under a profile, keys of other algorithms are unusable, so they are not advertised.
+        return ok({
+          keys:
+            context.profile === undefined
+              ? keys
+              : keys.filter((key) =>
+                  (CNSA2_ALGORITHMS as readonly string[]).includes(key.algorithm),
+                ),
+        });
       }
 
       case 'pqc_encrypt': {
@@ -168,12 +192,12 @@ export async function handleTool(
           }
           data = bytes;
         }
-        const key = pqc.keys.deserialize(publicToken);
+        const key = api.keys.deserialize(publicToken);
         // deserialize returns PqcKey<Algorithm, KeyUse>; encrypt accepts
         // PublicKey<KemAlgorithm>. The runtime requireKey check inside encrypt
         // handles wrong-algorithm and wrong-use errors.
         const ct = await (
-          pqc.encrypt as (data: string | Uint8Array, key: PqcKey) => Promise<Uint8Array>
+          api.encrypt as (data: string | Uint8Array, key: PqcKey) => Promise<Uint8Array>
         )(data, key);
         return ok({ ciphertextHex: bytesToHex(ct) });
       }
@@ -188,7 +212,7 @@ export async function handleTool(
           return fail('INVALID_CIPHERTEXT', '"ciphertextHex" is not valid hex');
         }
         const key = await context.keyStore.loadSecretKey(keyId);
-        const pt = await (pqc.decrypt as (ct: Uint8Array, key: PqcKey) => Promise<Uint8Array>)(
+        const pt = await (api.decrypt as (ct: Uint8Array, key: PqcKey) => Promise<Uint8Array>)(
           ciphertext,
           key,
         );
@@ -205,7 +229,7 @@ export async function handleTool(
         }
         const message = requireString(args, 'message');
         const key = await context.keyStore.loadSecretKey(keyId);
-        const sig = await (pqc.sign as (data: string, key: PqcKey) => Promise<Uint8Array>)(
+        const sig = await (api.sign as (data: string, key: PqcKey) => Promise<Uint8Array>)(
           message,
           key,
         );
@@ -216,17 +240,24 @@ export async function handleTool(
         const message = requireString(args, 'message');
         const signatureHex = requireString(args, 'signatureHex');
         const publicToken = requireString(args, 'publicToken');
-        const key = pqc.keys.deserialize(publicToken);
+        const key = api.keys.deserialize(publicToken);
         const signature = parseHex(signatureHex);
         // A signature that is not even hex cannot be genuine.
         if (signature === undefined) return ok({ verified: false });
         const verified = await (
-          pqc.verify as (data: string, sig: Uint8Array, key: PqcKey) => Promise<boolean>
+          api.verify as (data: string, sig: Uint8Array, key: PqcKey) => Promise<boolean>
         )(message, signature, key);
         return ok({ verified });
       }
 
       case 'pqc_algorithms': {
+        if (context.profile !== undefined) {
+          return ok({
+            profile: context.profile,
+            supported: [...CNSA2_ALGORITHMS],
+            fips: [...CNSA2_ALGORITHMS],
+          });
+        }
         return ok({ supported: [...SUPPORTED_ALGORITHMS], fips: [...FIPS_ALGORITHMS] });
       }
 

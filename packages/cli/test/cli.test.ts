@@ -1034,3 +1034,165 @@ describe('encrypt / decrypt', () => {
     });
   });
 });
+
+describe('--profile cnsa2', () => {
+  const REJECTED = [
+    'ml-kem-512',
+    'ml-kem-768',
+    'x-wing',
+    'ml-dsa-44',
+    'ml-dsa-65',
+    'slh-dsa-sha2-128s',
+  ];
+
+  it('keygen defaults to ml-kem-1024 with the profile, and stays x-wing without it', async () => {
+    const dir = await freshDir();
+    try {
+      const profiled = await runCli(['keygen', '--profile', 'cnsa2', '--out', 'p'], dir);
+      const plain = await runCli(['keygen', '--out', 'u'], dir);
+
+      expect(profiled.code).toBe(0);
+      expect(existsSync(join(dir, 'p', 'ml-kem-1024.public.pqc'))).toBe(true);
+      expect(plain.code).toBe(0);
+      expect(existsSync(join(dir, 'u', 'x-wing.public.pqc'))).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keygen accepts ml-dsa-87 and the equals form of the flag', async () => {
+    const dir = await freshDir();
+    try {
+      const result = await runCli(['keygen', '--profile=cnsa2', '--algorithm', 'ml-dsa-87'], dir);
+
+      expect(result.code).toBe(0);
+      expect(existsSync(join(dir, 'keys', 'ml-dsa-87.public.pqc'))).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each(REJECTED)(
+    'keygen refuses %s, names the profile and writes nothing',
+    async (algorithm) => {
+      const dir = await freshDir();
+      try {
+        const result = await runCli(
+          ['keygen', '--profile', 'cnsa2', '--algorithm', algorithm],
+          dir,
+        );
+
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain('cnsa2');
+        expect(result.stderr).toContain(algorithm);
+        expect(result.stderr).toContain('ml-kem-1024');
+        expect(existsSync(join(dir, 'keys'))).toBe(false);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.each(['cnsa3', 'CNSA2', ''])('rejects the unknown profile %j', async (profile) => {
+    const result = await runCli(['keygen', '--profile', profile], await freshDir());
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('Unsupported profile');
+  });
+
+  it('round-trips encrypt and decrypt with the profile, and opens the file without it', async () => {
+    const dir = await freshDir();
+    try {
+      await runCli(['keygen', '--profile', 'cnsa2', '--name', 'alice'], dir);
+      await writeFile(join(dir, 'message.txt'), 'cnsa 2.0 file');
+      const keys = ['--key', join(dir, 'keys', 'alice.public.pqc')];
+
+      const encrypted = await runCli(
+        ['encrypt', 'message.txt', ...keys, '--profile', 'cnsa2'],
+        dir,
+      );
+      const decrypted = await runCli(
+        [
+          'decrypt',
+          'message.txt.enc',
+          '--key',
+          join(dir, 'keys', 'alice.secret.pqc'),
+          '--profile',
+          'cnsa2',
+          '--out',
+          'a.txt',
+        ],
+        dir,
+      );
+      const plain = await runCli(
+        [
+          'decrypt',
+          'message.txt.enc',
+          '--key',
+          join(dir, 'keys', 'alice.secret.pqc'),
+          '--out',
+          'b.txt',
+        ],
+        dir,
+      );
+
+      expect([encrypted.code, decrypted.code, plain.code]).toEqual([0, 0, 0]);
+      expect(await readFile(join(dir, 'a.txt'), 'utf8')).toBe('cnsa 2.0 file');
+      expect(await readFile(join(dir, 'b.txt'), 'utf8')).toBe('cnsa 2.0 file');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each(['ml-kem-768', 'x-wing'])(
+    'encrypt and decrypt refuse a %s key and write no output',
+    async (algorithm) => {
+      const dir = await freshDir();
+      try {
+        await runCli(['keygen', '--algorithm', algorithm, '--name', 'bob'], dir);
+        await writeFile(join(dir, 'm.txt'), 'data');
+        const plain = await runCli(
+          ['encrypt', 'm.txt', '--key', join(dir, 'keys', 'bob.public.pqc')],
+          dir,
+        );
+
+        const encrypt = await runCli(
+          [
+            'encrypt',
+            'm.txt',
+            '--key',
+            join(dir, 'keys', 'bob.public.pqc'),
+            '--profile',
+            'cnsa2',
+            '--out',
+            'x.enc',
+          ],
+          dir,
+        );
+        const decrypt = await runCli(
+          [
+            'decrypt',
+            'm.txt.enc',
+            '--key',
+            join(dir, 'keys', 'bob.secret.pqc'),
+            '--profile',
+            'cnsa2',
+            '--out',
+            'x.dec',
+          ],
+          dir,
+        );
+
+        expect(plain.code).toBe(0);
+        expect(encrypt.code).toBe(1);
+        expect(encrypt.stderr).toContain(algorithm);
+        expect(decrypt.code).toBe(1);
+        expect(decrypt.stderr).toContain('cnsa2');
+        expect(existsSync(join(dir, 'x.enc'))).toBe(false);
+        expect(existsSync(join(dir, 'x.dec'))).toBe(false);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+});
