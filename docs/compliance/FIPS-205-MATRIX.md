@@ -9,6 +9,10 @@ sets; the SDK registers **one**, `slh_dsa_sha2_128s`, imported unmodified (see �
 recording — see §1.3, §4.3); 2026-12-03 (rationale re-check against `@pqc-sdk/core` @
 `0.12.2`, commit `105ba27` — decision reopened, see §1.3, §4.3); 2026-12-05 (applicability
 update for the opt-in registration of `slh-dsa-sha2-128s`, commit `46596b5` — see §1.3, §4.3)
+
+> The dependency pin moved to 0.8.0 on 2026-12-10, which rewrote `slh-dsa`. This document
+> describes 0.7.1, including its line references; none of it was re-checked against 0.8.0.
+
 **Method:** normative registry only. Requirements were extracted from the standard and
 mapped to the code surface that governs them. **No conformity determination was made.**
 Since 2026-12-05 one parameter set, SLH-DSA-SHA2-128s, is registered as an explicit opt-in.

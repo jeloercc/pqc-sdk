@@ -108,6 +108,14 @@ When upgrading `@noble/post-quantum`, re-vendor rather than hand-merge:
    specific to step 4: it fails if `hybrid.js`'s own `ml_kem768_x25519` preset ever
    diverges from `x-wing.ts`'s reconstruction of it.
 
+### Upstream 0.8.0 fixes carried onto 0.7.1 (2026-12-10)
+
+The npm dependency moved to 0.8.0; the vendored sources did not. Two ML-KEM changes
+from upstream 0.8.0 are re-implemented in `ml-kem.ts` (items 7 and 8 of its header):
+prepared keys throw after `clean()`, and both decapsulation paths work from one copy
+of the ciphertext. `__tests__/upstream-0.8-fixes.test.ts` covers them. The version and
+digests above still describe the 0.7.1 starting point.
+
 ## License
 
 The following applies to `ml-kem.ts`, `_crystals.ts` and `utils.ts` in this directory.
