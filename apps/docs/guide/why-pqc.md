@@ -37,21 +37,23 @@ CNSA 2.0 requires the highest parameter sets (ML-KEM-1024, ML-DSA-87). For
 general use outside NSS, NIST endorses the parameters this SDK uses by default
 (ML-KEM-768, ML-DSA-65), the standard security/size balance.
 
-The defaults are therefore not CNSA 2.0 choices. Select its parameter sets
-explicitly with `CNSA2_ALGORITHMS`:
+The defaults are therefore not CNSA 2.0 choices. The opt-in `cnsa2` profile
+selects its parameter sets and refuses every other algorithm:
 
 ```ts
-import { CNSA2_ALGORITHMS, pqc } from '@pqc-sdk/core';
+import { pqc } from '@pqc-sdk/core';
 
-const [kem, signature] = CNSA2_ALGORITHMS; // 'ml-kem-1024', 'ml-dsa-87'
-const recipient = await pqc.keys.generate({ algorithm: kem });
-const signer = await pqc.keys.generate({ algorithm: signature });
+const cnsa2 = pqc.profile('cnsa2');
+
+const recipient = await cnsa2.keys.generate(); // ml-kem-1024
+const signer = await cnsa2.keys.generate({ algorithm: 'ml-dsa-87' });
 ```
 
-The constant selects parameters and restricts nothing; it is not a CNSA 2.0
-compliance claim. The SDK is not a validated cryptographic module, CNSA 2.0 also
-covers symmetric, hash and firmware-signing algorithms, and compliance of a
-system is for its owner to assess.
+The profile restricts algorithm choice; it is not a CNSA 2.0 certification. The
+SDK is not a validated cryptographic module, CNSA 2.0 also covers protocols,
+firmware signing and other layers outside an SDK, and compliance of a system is
+for its owner to assess. The requirement-by-requirement table is in
+`docs/compliance/CNSA-2.0-MATRIX.md`.
 
 ### NIST IR 8547 (the entire US federal government, and de facto the industry)
 

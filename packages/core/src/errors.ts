@@ -10,6 +10,10 @@ export type PqcErrorCode =
   | 'DECRYPTION_FAILED'
   | 'INVALID_CHUNK_SIZE'
   | 'STREAM_OVERFLOW'
+  // A usage profile (`pqc.profile('cnsa2')`) refused an algorithm outside its allowed set.
+  | 'PROFILE_VIOLATION'
+  // The profile name is not one this SDK defines.
+  | 'UNSUPPORTED_PROFILE'
   // The platform random bit generator failed while an operation was sampling its own
   // randomness. Distinct from INVALID_KEY: the inputs were fine, the host's entropy
   // source was not. FIPS 203 Algorithm 20 steps 2-4 define this as its own outcome.
@@ -60,6 +64,12 @@ export class PqcError extends Error {
 export function truncateForError(value: unknown, maxLength = 32): string {
   // Callers pass untrusted runtime values (a hand-built key's algorithm field
   // can be anything), so coerce instead of assuming a string.
-  const text = String(value);
+  let text: string;
+  try {
+    text = String(value);
+  } catch {
+    // Object.create(null), or an object whose toString throws, cannot be coerced.
+    text = '[unprintable]';
+  }
   return text.length <= maxLength ? text : `${text.slice(0, maxLength)}…`;
 }

@@ -1,5 +1,6 @@
 import { encrypt, decrypt } from './encrypt.js';
 import { deserialize, generate, serialize } from './keys.js';
+import { createProfileApi } from './profile.js';
 import { sign, verify } from './sign.js';
 import { decryptWebStream, encryptWebStream } from './stream-web.js';
 import { collectDecryptStream, decryptStream, encryptStream } from './stream.js';
@@ -108,31 +109,15 @@ export const FIPS_ALGORITHMS = [
 
 export type FipsAlgorithm = (typeof FIPS_ALGORITHMS)[number];
 
-/**
- * The ML-KEM and ML-DSA parameter sets that CNSA 2.0 (NSA) specifies for key
- * establishment and general-purpose signatures: ML-KEM-1024 and ML-DSA-87.
- *
- * This list **selects parameters; it is not a CNSA 2.0 compliance claim**. The
- * SDK is not a validated cryptographic module, CNSA 2.0 also covers symmetric,
- * hash and firmware-signing algorithms, and the list restricts nothing:
- * `pqc.keys.generate()` still defaults to `x-wing`, so pass the algorithm
- * explicitly. Compliance of a system is for its owner to assess.
- *
- * @example
- * ```ts
- * import { CNSA2_ALGORITHMS, pqc } from '@pqc-sdk/core';
- *
- * const [kem, signature] = CNSA2_ALGORITHMS;
- * const recipient = await pqc.keys.generate({ algorithm: kem }); // ml-kem-1024
- * const signer = await pqc.keys.generate({ algorithm: signature }); // ml-dsa-87
- * ```
- */
-export const CNSA2_ALGORITHMS = [
-  'ml-kem-1024',
-  'ml-dsa-87',
-] as const satisfies readonly FipsAlgorithm[];
-
-export type Cnsa2Algorithm = (typeof CNSA2_ALGORITHMS)[number];
+export {
+  CNSA2_ALGORITHMS,
+  PROFILES,
+  assertProfile,
+  requireProfileAlgorithm,
+  type Cnsa2Algorithm,
+  type Profile,
+  type ProfileApi,
+} from './profile.js';
 
 /**
  * SDK entry point: post-quantum hybrid encryption and digital signatures
@@ -180,4 +165,6 @@ export const pqc = {
   decryptWebStream,
   sign,
   verify,
+  /** @see {@link createProfileApi} — `pqc.profile('cnsa2')`. */
+  profile: createProfileApi,
 } as const;

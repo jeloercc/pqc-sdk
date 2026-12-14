@@ -16,6 +16,7 @@ import { FIPS_ALGORITHMS, SUPPORTED_ALGORITHMS } from '@pqc-sdk/core';
 
 import { type HandlerContext, handleTool, MAX_TOOL_STRING_LENGTH } from './handlers.js';
 import { FileKeyStore } from './keystore.js';
+import { profileFromEnv } from './profile-config.js';
 import { listTools } from './tools.js';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -422,4 +423,168 @@ describe('secret keys never appear in tool output', () => {
       }
     }
   });
+});
+
+// ─── cnsa2 profile ───────────────────────────────────────────────────────────
+
+describe('PQC_PROFILE=cnsa2', () => {
+  const REJECTED = ['ml-kem-512', 'ml-kem-768', 'x-wing', 'ml-dsa-44', 'ml-dsa-65'];
+  let profiled: HandlerContext;
+
+  beforeEach(() => {
+    profiled = { ...signingContext, profile: 'cnsa2' };
+  });
+
+  async function profiledKeygen(algorithm?: string) {
+    const { isError, data } = await call(
+      'pqc_keygen',
+      algorithm === undefined ? {} : { algorithm },
+      profiled,
+    );
+    expect(isError).toBe(false);
+    return data as { keyId: string; algorithm: string; publicToken: string };
+  }
+
+  it('is off by default: the default key is still x-wing and every algorithm works', async () => {
+    const { data } = await call('pqc_keygen', {});
+
+    expect(data['algorithm']).toBe('x-wing');
+    expect((await call('pqc_keygen', { algorithm: 'ml-kem-768' })).isError).toBe(false);
+  });
+
+  it('generates ml-kem-1024 by default and ml-dsa-87 on request', async () => {
+    expect((await profiledKeygen()).algorithm).toBe('ml-kem-1024');
+    expect((await profiledKeygen('ml-dsa-87')).algorithm).toBe('ml-dsa-87');
+  });
+
+  it.each(REJECTED)(
+    'keygen refuses %s with PROFILE_VIOLATION and stores nothing',
+    async (algorithm) => {
+      const { isError, data } = await call('pqc_keygen', { algorithm }, profiled);
+
+      expect(isError).toBe(true);
+      expect(data['error']).toBe('PROFILE_VIOLATION');
+      expect(data['message']).toContain('cnsa2');
+      expect(data['message']).toContain(algorithm);
+      expect((await call('pqc_list_keys', {}, profiled)).data['keys']).toEqual([]);
+    },
+  );
+
+  it('encrypts, decrypts, signs and verifies', async () => {
+    const kem = await profiledKeygen();
+    const signer = await profiledKeygen('ml-dsa-87');
+
+    const encrypted = await call(
+      'pqc_encrypt',
+      { publicToken: kem.publicToken, plaintext: 'hi' },
+      profiled,
+    );
+    const decrypted = await call(
+      'pqc_decrypt',
+      { keyId: kem.keyId, ciphertextHex: encrypted.data['ciphertextHex'] },
+      profiled,
+    );
+    const signed = await call('pqc_sign', { keyId: signer.keyId, message: 'doc' }, profiled);
+    const verified = await call(
+      'pqc_verify',
+      {
+        message: 'doc',
+        signatureHex: signed.data['signatureHex'],
+        publicToken: signer.publicToken,
+      },
+      profiled,
+    );
+
+    expect(decrypted.data['plaintext']).toBe('hi');
+    expect(verified.data['verified']).toBe(true);
+  });
+
+  it.each(['ml-kem-768', 'x-wing'])('encrypt refuses a %s token', async (algorithm) => {
+    const { publicToken } = await keygen(algorithm);
+
+    const { isError, data } = await call('pqc_encrypt', { publicToken, plaintext: 'x' }, profiled);
+
+    expect(isError).toBe(true);
+    expect(data['error']).toBe('PROFILE_VIOLATION');
+  });
+
+  it('decrypt refuses a stored key outside the profile', async () => {
+    const { keyId, publicToken } = await keygen('ml-kem-768');
+    const ciphertextHex = await encryptText(publicToken, 'x');
+
+    const { isError, data } = await call('pqc_decrypt', { keyId, ciphertextHex }, profiled);
+
+    expect(isError).toBe(true);
+    expect(data['error']).toBe('PROFILE_VIOLATION');
+  });
+
+  it('sign refuses a stored ml-dsa-65 key, and verify errors instead of answering false', async () => {
+    const { keyId, publicToken } = await keygen('ml-dsa-65');
+    const signed = await call('pqc_sign', { keyId, message: 'doc' }, signingContext);
+
+    const sign = await call('pqc_sign', { keyId, message: 'doc' }, profiled);
+    const verify = await call(
+      'pqc_verify',
+      { message: 'doc', signatureHex: signed.data['signatureHex'], publicToken },
+      profiled,
+    );
+
+    expect(sign.data['error']).toBe('PROFILE_VIOLATION');
+    expect(verify.isError).toBe(true);
+    expect(verify.data['error']).toBe('PROFILE_VIOLATION');
+  });
+
+  it('pqc_list_keys advertises only keys the profile can use', async () => {
+    const usable = await profiledKeygen();
+    await keygen('ml-kem-768');
+
+    const { data } = await call('pqc_list_keys', {}, profiled);
+
+    expect((data['keys'] as { keyId: string }[]).map((key) => key.keyId)).toEqual([usable.keyId]);
+  });
+
+  it('pqc_algorithms reports only the profile algorithms', async () => {
+    const { data } = await call('pqc_algorithms', {}, profiled);
+
+    expect(data).toEqual({
+      profile: 'cnsa2',
+      supported: ['ml-kem-1024', 'ml-dsa-87'],
+      fips: ['ml-kem-1024', 'ml-dsa-87'],
+    });
+    expect((await call('pqc_algorithms', {})).data['supported']).toEqual([...SUPPORTED_ALGORITHMS]);
+  });
+
+  it('advertises only the profile algorithms in the pqc_keygen schema', () => {
+    const keygenTool = (profile?: 'cnsa2') =>
+      listTools({ enableSign: false, ...(profile && { profile }) }).find(
+        (t) => t.name === 'pqc_keygen',
+      );
+    const algorithms = (tool: ReturnType<typeof keygenTool>) =>
+      (tool?.inputSchema.properties as { algorithm: { enum: string[] } }).algorithm.enum;
+
+    expect(algorithms(keygenTool('cnsa2'))).toEqual(['ml-kem-1024', 'ml-dsa-87']);
+    expect([...algorithms(keygenTool())].sort()).toEqual([...SUPPORTED_ALGORITHMS].sort());
+  });
+
+  it('does not leak between a profiled and an unprofiled context', async () => {
+    await call('pqc_keygen', { algorithm: 'x-wing' }, profiled);
+
+    expect((await call('pqc_keygen', { algorithm: 'x-wing' })).isError).toBe(false);
+  });
+});
+
+describe('profileFromEnv', () => {
+  it.each([
+    [{}, undefined],
+    [{ PQC_PROFILE: 'cnsa2' }, 'cnsa2'],
+  ])('%j gives %j', (env, expected) => {
+    expect(profileFromEnv(env)).toBe(expected);
+  });
+
+  it.each(['', 'CNSA2', ' cnsa2', 'cnsa3', 'bogus'])(
+    'rejects %j, so the server will not start',
+    (value) => {
+      expect(() => profileFromEnv({ PQC_PROFILE: value })).toThrow(/Unsupported profile/);
+    },
+  );
 });

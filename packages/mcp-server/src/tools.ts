@@ -7,6 +7,7 @@
  */
 
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { CNSA2_ALGORITHMS, type Profile } from '@pqc-sdk/core';
 
 const ALGORITHMS = [
   'ml-kem-512',
@@ -131,7 +132,29 @@ const ALGORITHMS_TOOL: Tool = {
 export interface ToolOptions {
   /** Whether `pqc_sign` is exposed. Off unless the operator opts in. */
   readonly enableSign: boolean;
+  /** Usage profile. When set, `pqc_keygen` advertises only the profile's algorithms. */
+  readonly profile?: Profile;
 }
+
+const PROFILE_KEYGEN: Tool = {
+  ...KEYGEN,
+  description:
+    'Generate a post-quantum key pair under the cnsa2 profile and store it in the server ' +
+    'keystore. Returns its keyId and publicToken (safe to share). The secret key never ' +
+    'leaves the server. Use ml-kem-1024 for encryption, ml-dsa-87 for signatures.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      algorithm: {
+        type: 'string',
+        enum: [...CNSA2_ALGORITHMS],
+        description: 'Algorithm to use. Default: ml-kem-1024.',
+        default: 'ml-kem-1024',
+      },
+    },
+    required: [],
+  },
+};
 
 /**
  * The tools this server advertises. `pqc_sign` is included only when signing
@@ -147,7 +170,7 @@ export interface ToolOptions {
  */
 export function listTools(options: ToolOptions): Tool[] {
   return [
-    KEYGEN,
+    options.profile === undefined ? KEYGEN : PROFILE_KEYGEN,
     LIST_KEYS,
     ENCRYPT,
     DECRYPT,

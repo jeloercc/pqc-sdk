@@ -27,11 +27,14 @@
 import { type StructuredToolInterface, tool } from '@langchain/core/tools';
 import {
   type Algorithm,
+  CNSA2_ALGORITHMS,
   FIPS_ALGORITHMS,
   PqcError,
   type PqcKey,
+  type Profile,
   SUPPORTED_ALGORITHMS,
   type SecretKey,
+  assertProfile,
   pqc,
 } from '@pqc-sdk/core';
 import { bytesToHex, hexToBytes, randomBytes } from '@noble/hashes/utils.js';
@@ -61,6 +64,34 @@ function asToolSchema<T>(schema: T): unknown {
 // that type so the public declarations carry only @langchain/core types.
 function asStructuredTool(built: unknown): StructuredToolInterface {
   return built as StructuredToolInterface;
+}
+
+// ─── Profile ──────────────────────────────────────────────────────────────────
+
+/**
+ * The SDK entry point a tool calls. Without a profile it is `pqc` itself; with
+ * one it is `pqc.profile(profile)`, which refuses every algorithm outside the
+ * profile with PROFILE_VIOLATION. The profile object has the same call shapes
+ * for the operations these tools use.
+ */
+function apiFor(profile: Profile | undefined): typeof pqc {
+  return profile === undefined ? pqc : (pqc.profile(profile) as typeof pqc);
+}
+
+const PROFILE_KEYGEN_ALGORITHMS = [...CNSA2_ALGORITHMS] as [
+  (typeof CNSA2_ALGORITHMS)[number],
+  ...(typeof CNSA2_ALGORITHMS)[number][],
+];
+
+function algorithmSchemaFor(profile: Profile | undefined) {
+  if (profile === undefined) return AlgorithmSchema;
+  return z
+    .enum(PROFILE_KEYGEN_ALGORITHMS)
+    .default('ml-kem-1024')
+    .describe(
+      `Algorithm to use under the ${profile} profile. For encryption: ml-kem-1024 (default). ` +
+        'For signatures: ml-dsa-87.',
+    );
 }
 
 // ─── Shared definitions ───────────────────────────────────────────────────────
@@ -191,58 +222,63 @@ function plaintextResult(
  * // result → '{"ciphertextHex":"…"}'
  * ```
  */
-export const pqcEncryptTool: StructuredToolInterface = asStructuredTool(
-  tool(
-    (input: {
-      publicToken: string;
-      plaintext?: string | undefined;
-      plaintextBase64?: string | undefined;
-    }) =>
-      run(async () => {
-        checkToolStrings(input);
-        const { publicToken, plaintext, plaintextBase64 } = input;
-        if ((plaintext === undefined) === (plaintextBase64 === undefined)) {
-          throw toolError('INVALID_ARGUMENT', 'Pass exactly one of plaintext or plaintextBase64');
-        }
-        let data: string | Uint8Array;
-        if (plaintext !== undefined) {
-          data = plaintext;
-        } else {
-          const bytes = decodeBase64(plaintextBase64 ?? '');
-          if (bytes === undefined) {
-            throw toolError('INVALID_ARGUMENT', 'plaintextBase64 is not valid base64');
+export const pqcEncryptTool: StructuredToolInterface = encryptTool(undefined);
+
+function encryptTool(profile: Profile | undefined): StructuredToolInterface {
+  const api = apiFor(profile);
+  return asStructuredTool(
+    tool(
+      (input: {
+        publicToken: string;
+        plaintext?: string | undefined;
+        plaintextBase64?: string | undefined;
+      }) =>
+        run(async () => {
+          checkToolStrings(input);
+          const { publicToken, plaintext, plaintextBase64 } = input;
+          if ((plaintext === undefined) === (plaintextBase64 === undefined)) {
+            throw toolError('INVALID_ARGUMENT', 'Pass exactly one of plaintext or plaintextBase64');
           }
-          data = bytes;
-        }
-        const key = pqc.keys.deserialize(publicToken);
-        // deserialize returns PqcKey<Algorithm, KeyUse>; encrypt accepts
-        // PublicKey<KemAlgorithm>. The runtime requireKey check inside encrypt
-        // handles wrong-algorithm and wrong-use errors.
-        const ct = await (
-          pqc.encrypt as (data: string | Uint8Array, key: PqcKey) => Promise<Uint8Array>
-        )(data, key);
-        return JSON.stringify({ ciphertextHex: bytesToHex(ct) });
-      }),
-    {
-      name: 'pqc_encrypt',
-      description:
-        'Encrypt data for a recipient using their public key token. Only the holder of the ' +
-        'matching secret key can decrypt. Pass exactly one of plaintext (UTF-8 text) or ' +
-        'plaintextBase64 (binary data). Quantum-resistant.',
-      // @ts-expect-error — ZodV3ObjectLike ._def.description type mismatch (langchain/core interop)
-      schema: asToolSchema(
-        z.object({
-          publicToken: z.string().describe("Recipient's public key token (pqcv1.*.public.*)."),
-          plaintext: z.string().optional().describe('Text to encrypt (UTF-8).'),
-          plaintextBase64: z
-            .string()
-            .optional()
-            .describe('Binary data to encrypt, base64-encoded.'),
+          let data: string | Uint8Array;
+          if (plaintext !== undefined) {
+            data = plaintext;
+          } else {
+            const bytes = decodeBase64(plaintextBase64 ?? '');
+            if (bytes === undefined) {
+              throw toolError('INVALID_ARGUMENT', 'plaintextBase64 is not valid base64');
+            }
+            data = bytes;
+          }
+          const key = api.keys.deserialize(publicToken);
+          // deserialize returns PqcKey<Algorithm, KeyUse>; encrypt accepts
+          // PublicKey<KemAlgorithm>. The runtime requireKey check inside encrypt
+          // handles wrong-algorithm and wrong-use errors.
+          const ct = await (
+            api.encrypt as (data: string | Uint8Array, key: PqcKey) => Promise<Uint8Array>
+          )(data, key);
+          return JSON.stringify({ ciphertextHex: bytesToHex(ct) });
         }),
-      ),
-    },
-  ),
-);
+      {
+        name: 'pqc_encrypt',
+        description:
+          'Encrypt data for a recipient using their public key token. Only the holder of the ' +
+          'matching secret key can decrypt. Pass exactly one of plaintext (UTF-8 text) or ' +
+          'plaintextBase64 (binary data). Quantum-resistant.',
+        // @ts-expect-error — ZodV3ObjectLike ._def.description type mismatch (langchain/core interop)
+        schema: asToolSchema(
+          z.object({
+            publicToken: z.string().describe("Recipient's public key token (pqcv1.*.public.*)."),
+            plaintext: z.string().optional().describe('Text to encrypt (UTF-8).'),
+            plaintextBase64: z
+              .string()
+              .optional()
+              .describe('Binary data to encrypt, base64-encoded.'),
+          }),
+        ),
+      },
+    ),
+  );
+}
 
 /**
  * Verify a ML-DSA signature.
@@ -266,42 +302,47 @@ export const pqcEncryptTool: StructuredToolInterface = asStructuredTool(
  * // result → '{"verified":true}'
  * ```
  */
-export const pqcVerifyTool: StructuredToolInterface = asStructuredTool(
-  tool(
-    (input: { message: string; signatureHex: string; publicToken: string }) =>
-      run(async () => {
-        checkToolStrings(input);
-        const { message, signatureHex, publicToken } = input;
-        const key = pqc.keys.deserialize(publicToken);
-        let signature: Uint8Array;
-        try {
-          signature = hexToBytes(signatureHex);
-        } catch {
-          // A signature that is not even hex cannot be genuine.
-          return JSON.stringify({ verified: false });
-        }
-        const verified = await (
-          pqc.verify as (data: string, sig: Uint8Array, key: PqcKey) => Promise<boolean>
-        )(message, signature, key);
-        return JSON.stringify({ verified });
-      }),
-    {
-      name: 'pqc_verify',
-      description:
-        'Verify a ML-DSA signature. Returns { verified: true } if genuine, ' +
-        '{ verified: false } if tampered, wrong key, or wrong message. ' +
-        'Always verify before trusting a message from another agent.',
-      // @ts-expect-error — ZodV3ObjectLike ._def.description type mismatch (langchain/core interop)
-      schema: asToolSchema(
-        z.object({
-          message: z.string().describe('Original message that was signed.'),
-          signatureHex: z.string().describe('Hex-encoded signature from pqc_sign.'),
-          publicToken: z.string().describe("Signer's ML-DSA public key token."),
+export const pqcVerifyTool: StructuredToolInterface = verifyTool(undefined);
+
+function verifyTool(profile: Profile | undefined): StructuredToolInterface {
+  const api = apiFor(profile);
+  return asStructuredTool(
+    tool(
+      (input: { message: string; signatureHex: string; publicToken: string }) =>
+        run(async () => {
+          checkToolStrings(input);
+          const { message, signatureHex, publicToken } = input;
+          const key = api.keys.deserialize(publicToken);
+          let signature: Uint8Array;
+          try {
+            signature = hexToBytes(signatureHex);
+          } catch {
+            // A signature that is not even hex cannot be genuine.
+            return JSON.stringify({ verified: false });
+          }
+          const verified = await (
+            api.verify as (data: string, sig: Uint8Array, key: PqcKey) => Promise<boolean>
+          )(message, signature, key);
+          return JSON.stringify({ verified });
         }),
-      ),
-    },
-  ),
-);
+      {
+        name: 'pqc_verify',
+        description:
+          'Verify a ML-DSA signature. Returns { verified: true } if genuine, ' +
+          '{ verified: false } if tampered, wrong key, or wrong message. ' +
+          'Always verify before trusting a message from another agent.',
+        // @ts-expect-error — ZodV3ObjectLike ._def.description type mismatch (langchain/core interop)
+        schema: asToolSchema(
+          z.object({
+            message: z.string().describe('Original message that was signed.'),
+            signatureHex: z.string().describe('Hex-encoded signature from pqc_sign.'),
+            publicToken: z.string().describe("Signer's ML-DSA public key token."),
+          }),
+        ),
+      },
+    ),
+  );
+}
 
 /**
  * List all supported algorithms.
@@ -318,26 +359,28 @@ export const pqcVerifyTool: StructuredToolInterface = asStructuredTool(
  * // result → '{"supported":[…],"fips":[…]}'
  * ```
  */
-export const pqcAlgorithmsTool: StructuredToolInterface = asStructuredTool(
-  tool(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    (__args: { _noop?: string }) =>
-      Promise.resolve(
-        JSON.stringify({
-          supported: [...SUPPORTED_ALGORITHMS],
-          fips: [...FIPS_ALGORITHMS],
-        }),
-      ),
-    {
-      name: 'pqc_algorithms',
-      description:
-        'List all supported post-quantum algorithms and the FIPS-standardized subset. ' +
-        'Use before pqc_keygen to choose the right algorithm for your security requirements.',
-      // @ts-expect-error — ZodV3ObjectLike ._def.description type mismatch (langchain/core interop)
-      schema: asToolSchema(z.object({ _noop: z.string().optional() })),
-    },
-  ),
-);
+export const pqcAlgorithmsTool: StructuredToolInterface = algorithmsTool(undefined);
+
+function algorithmsTool(profile: Profile | undefined): StructuredToolInterface {
+  const listing =
+    profile === undefined
+      ? { supported: [...SUPPORTED_ALGORITHMS], fips: [...FIPS_ALGORITHMS] }
+      : { profile, supported: [...CNSA2_ALGORITHMS], fips: [...CNSA2_ALGORITHMS] };
+  return asStructuredTool(
+    tool(
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      (__args: { _noop?: string }) => Promise.resolve(JSON.stringify(listing)),
+      {
+        name: 'pqc_algorithms',
+        description:
+          'List all supported post-quantum algorithms and the FIPS-standardized subset. ' +
+          'Use before pqc_keygen to choose the right algorithm for your security requirements.',
+        // @ts-expect-error — ZodV3ObjectLike ._def.description type mismatch (langchain/core interop)
+        schema: asToolSchema(z.object({ _noop: z.string().optional() })),
+      },
+    ),
+  );
+}
 
 // ─── Key-backed tools ─────────────────────────────────────────────────────────
 
@@ -364,6 +407,15 @@ export interface CreatePqcToolsOptions {
   readonly onSecretKey?: (keyId: string, secretKey: SecretKey) => void | Promise<void>;
   /** Include `pqc_sign`. Default: `false`. */
   readonly enableSign?: boolean;
+  /**
+   * Restrict every tool to a profile. `'cnsa2'` allows only ml-kem-1024 and
+   * ml-dsa-87; a key, token or ciphertext of any other algorithm fails with
+   * `PqcError[PROFILE_VIOLATION]`, `pqc_keygen` defaults to ml-kem-1024 and its
+   * schema offers only those two (the model gets a schema error for others), and
+   * `pqc_algorithms` lists only those two. Default: no profile. An unknown
+   * value throws `UNSUPPORTED_PROFILE` from {@link createPqcTools}.
+   */
+  readonly profile?: Profile;
 }
 
 async function authorizeKeyUse(
@@ -403,13 +455,15 @@ async function resolveKey(options: CreatePqcToolsOptions, keyId: string): Promis
 
 function keygenTool(
   onSecretKey: (keyId: string, secretKey: SecretKey) => void | Promise<void>,
+  profile: Profile | undefined,
 ): StructuredToolInterface {
+  const api = apiFor(profile);
   return asStructuredTool(
     tool(
       (input: { algorithm: AlgorithmInput }) =>
         run(async () => {
           const algorithm: Algorithm = input.algorithm;
-          const pair = await pqc.keys.generate({ algorithm });
+          const pair = await api.keys.generate({ algorithm });
           const keyId = `${algorithm}-${bytesToHex(randomBytes(6))}`;
           try {
             await onSecretKey(keyId, pair.secretKey);
@@ -422,7 +476,7 @@ function keygenTool(
           return JSON.stringify({
             keyId,
             algorithm,
-            publicToken: pqc.keys.serialize(pair.publicKey),
+            publicToken: api.keys.serialize(pair.publicKey),
           });
         }),
       {
@@ -430,15 +484,18 @@ function keygenTool(
         description:
           'Generate a post-quantum key pair. Returns its keyId and publicToken (safe to share); ' +
           'the secret key is stored by the application and never returned. ' +
-          'Use x-wing or ml-kem-768 for encryption, ml-dsa-65 for signatures.',
+          (profile === undefined
+            ? 'Use x-wing or ml-kem-768 for encryption, ml-dsa-65 for signatures.'
+            : 'Use ml-kem-1024 for encryption, ml-dsa-87 for signatures.'),
         // @ts-expect-error — ZodV3ObjectLike ._def.description type mismatch (langchain/core interop)
-        schema: asToolSchema(z.object({ algorithm: AlgorithmSchema })),
+        schema: asToolSchema(z.object({ algorithm: algorithmSchemaFor(profile) })),
       },
     ),
   );
 }
 
 function decryptTool(options: CreatePqcToolsOptions): StructuredToolInterface {
+  const api = apiFor(options.profile);
   return asStructuredTool(
     tool(
       (input: { keyId: string; ciphertextHex: string }) =>
@@ -452,7 +509,7 @@ function decryptTool(options: CreatePqcToolsOptions): StructuredToolInterface {
           }
           await authorizeKeyUse(options, 'decrypt', input.keyId, input.ciphertextHex);
           const key = await resolveKey(options, input.keyId);
-          const pt = await (pqc.decrypt as (ct: Uint8Array, key: PqcKey) => Promise<Uint8Array>)(
+          const pt = await (api.decrypt as (ct: Uint8Array, key: PqcKey) => Promise<Uint8Array>)(
             ciphertext,
             key,
           );
@@ -478,6 +535,7 @@ function decryptTool(options: CreatePqcToolsOptions): StructuredToolInterface {
 }
 
 function signTool(options: CreatePqcToolsOptions): StructuredToolInterface {
+  const api = apiFor(options.profile);
   return asStructuredTool(
     tool(
       (input: { keyId: string; message: string }) =>
@@ -485,7 +543,7 @@ function signTool(options: CreatePqcToolsOptions): StructuredToolInterface {
           checkToolStrings(input);
           await authorizeKeyUse(options, 'sign', input.keyId, input.message);
           const key = await resolveKey(options, input.keyId);
-          const sig = await (pqc.sign as (data: string, key: PqcKey) => Promise<Uint8Array>)(
+          const sig = await (api.sign as (data: string, key: PqcKey) => Promise<Uint8Array>)(
             input.message,
             key,
           );
@@ -539,12 +597,15 @@ function signTool(options: CreatePqcToolsOptions): StructuredToolInterface {
  * ```
  */
 export function createPqcTools(options: CreatePqcToolsOptions): StructuredToolInterface[] {
+  const { profile } = options;
+  // Fail at construction, not on the first model call, for a profile that does not exist.
+  if (profile !== undefined) assertProfile(profile);
   return [
-    ...(options.onSecretKey ? [keygenTool(options.onSecretKey)] : []),
-    pqcEncryptTool,
+    ...(options.onSecretKey ? [keygenTool(options.onSecretKey, profile)] : []),
+    profile === undefined ? pqcEncryptTool : encryptTool(profile),
     decryptTool(options),
     ...(options.enableSign === true ? [signTool(options)] : []),
-    pqcVerifyTool,
-    pqcAlgorithmsTool,
+    profile === undefined ? pqcVerifyTool : verifyTool(profile),
+    profile === undefined ? pqcAlgorithmsTool : algorithmsTool(profile),
   ];
 }

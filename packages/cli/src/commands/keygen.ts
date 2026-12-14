@@ -7,6 +7,7 @@ import {
   ensureKeysIgnored,
   writeKeyPair,
 } from '../keyfiles.js';
+import { PROFILE_ARG, requireAllowedByProfile, resolveProfile } from '../profile.js';
 import { item, ok, warn } from '../ui.js';
 
 export const keygen = defineCommand({
@@ -22,9 +23,10 @@ export const keygen = defineCommand({
         'ml-kem-768 for the pure post-quantum KEM when FIPS certification scope or ' +
         'size/speed matter; ml-dsa-44/ml-dsa-65/ml-dsa-87 for signing, security ' +
         'category 2/3/5 respectively; slh-dsa-sha2-128s for opt-in hash-based ' +
-        'signing, FIPS 205, with 7856-byte signatures and slow signing)',
-      default: 'x-wing',
+        'signing, FIPS 205, with 7856-byte signatures and slow signing). Default: x-wing, ' +
+        'or ml-kem-1024 with --profile cnsa2',
     },
+    profile: PROFILE_ARG,
     name: {
       type: 'string',
       description: 'Base file name for the key pair (default: the algorithm, e.g. ml-kem-768)',
@@ -41,12 +43,15 @@ export const keygen = defineCommand({
     },
   },
   run: friendlyRun(async ({ args }) => {
-    const algorithm = assertSupportedAlgorithm(args.algorithm);
+    const profile = resolveProfile(args.profile);
+    const requested = args.algorithm ?? (profile === undefined ? 'x-wing' : 'ml-kem-1024');
+    const algorithm = assertSupportedAlgorithm(requested);
+    requireAllowedByProfile(profile, algorithm);
     const baseName = args.name === undefined ? algorithm : assertSafeName(args.name);
     const ignored = await ensureKeysIgnored(process.cwd());
     const keys = await writeKeyPair(args.out, baseName, algorithm, args.force);
 
-    ok(`${algorithm} pair generated:`);
+    ok(`${algorithm} pair generated${profile === undefined ? '' : ` (profile ${profile})`}:`);
     item(`public: ${keys.publicPath}`);
     item(`secret: ${keys.secretPath} (mode 0600)`);
     if (ignored.length > 0) {

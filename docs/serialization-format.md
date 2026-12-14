@@ -27,6 +27,11 @@ a minor release.
 > on the other side that could "interoperate" with framing only this SDK
 > speaks, and no test should be written to pretend otherwise.
 
+> **Profiles add no format.** The opt-in `cnsa2` profile only restricts which
+> algorithms the API accepts. It adds no version byte, algorithm id or field, and every
+> key, token and ciphertext is byte-identical with and without it
+> (`packages/core/src/cnsa2-vectors.test.ts`, `golden-serialization-cnsa2.json`).
+
 ## 1. Key token (string)
 
 ```

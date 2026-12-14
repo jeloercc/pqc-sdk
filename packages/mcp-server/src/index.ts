@@ -13,6 +13,9 @@
  *   pqc_verify       — verify a signature
  *   pqc_algorithms   — list supported algorithms
  *
+ * Set PQC_PROFILE=cnsa2 to restrict every tool to ML-KEM-1024 and ML-DSA-87 (anything else
+ * fails with PROFILE_VIOLATION). Unset: no profile; an empty or unknown value stops the server.
+ *
  * Stored secret keys are accessed by keyId and are not returned by key
  * management tools. Decrypted plaintext is returned to the model and may
  * itself contain secrets or untrusted instructions.
@@ -35,8 +38,11 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
+import type { Profile } from '@pqc-sdk/core';
+
 import { handleTool } from './handlers.js';
 import { FileKeyStore, KEY_ID_PATTERN } from './keystore.js';
+import { profileFromEnv } from './profile-config.js';
 import { listTools } from './tools.js';
 
 declare const __PQC_MCP_VERSION__: string;
@@ -57,6 +63,16 @@ function loadKeyStore(): FileKeyStore {
 
 const keyStore = loadKeyStore();
 const enableSign = process.env['PQC_MCP_ENABLE_SIGN'] === '1';
+
+let profile: Profile | undefined;
+try {
+  profile = profileFromEnv(process.env);
+} catch (cause) {
+  process.stderr.write(
+    `pqc-mcp: invalid configuration: ${cause instanceof Error ? cause.message : 'invalid PQC_PROFILE'}\n`,
+  );
+  process.exit(1);
+}
 
 function keyAllowlist(name: string): ReadonlySet<string> | undefined {
   const raw = process.env[name];
@@ -82,14 +98,16 @@ try {
 }
 
 process.stderr.write(
-  `pqc-mcp ${VERSION}: keystore ${keyStore.directory} (max ${keyStore.maxKeys} keys); pqc_sign ${enableSign ? 'enabled' : 'disabled'}\n`,
+  `pqc-mcp ${VERSION}: keystore ${keyStore.directory} (max ${keyStore.maxKeys} keys); pqc_sign ${enableSign ? 'enabled' : 'disabled'}; profile ${profile ?? 'none'}\n`,
 );
 
 // ─── Server setup ─────────────────────────────────────────────────────────────
 
 const server = new Server({ name: 'pqc-sdk', version: VERSION }, { capabilities: { tools: {} } });
 
-server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: listTools({ enableSign }) }));
+server.setRequestHandler(ListToolsRequestSchema, () => ({
+  tools: listTools({ enableSign, ...(profile && { profile }) }),
+}));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
@@ -97,6 +115,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   return handleTool(name, safeArgs, {
     keyStore,
     enableSign,
+    ...(profile && { profile }),
     ...(decryptKeyIds && { decryptKeyIds }),
     ...(signKeyIds && { signKeyIds }),
   });
