@@ -13,6 +13,7 @@ permissions:
 jobs:
   ci:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +38,9 @@ jobs:
       - name: Test attribution controls without network access
         run: node --experimental-test-coverage --test scripts/__tests__/contributor-policy.test.mjs
 
+      - name: Test the release publisher
+        run: node --test scripts/__tests__/publish-release.test.mjs
+
       - name: Lint
         run: pnpm lint
 
@@ -46,11 +50,15 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Check that every package can be assembled for publishing
+        run: PUBLISH_DRY_RUN=1 node scripts/publish-release.mjs packages
+
   # Runs the crypto benchmarks and fails only above 2.5x the committed
   # baseline (packages/core/bench/baseline.json). Numbers land in the job
   # summary on every PR. Baseline refresh: see packages/core/bench/README.md.
   bench:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
