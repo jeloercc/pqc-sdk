@@ -39,9 +39,10 @@ function toNobleOptions(options?: SignatureOptions): { context: Uint8Array } | u
  * > it shall return false whenever the lengths of either of these inputs differ from
  * > their lengths specified in this standard."
  *
- * The signature half of that sentence is already satisfied — `@noble` returns `false`
- * for a wrong-length σ, and `verify`'s catch normalizes a throw to `false` besides. The
- * public-key half was not: `requireKey` throws `INVALID_KEY` on a length mismatch, and
+ * The signature half of that sentence is satisfied by `verify`'s catch. The vendored
+ * ML-DSA returns `false` for a wrong-length σ, but SLH-DSA from `@noble/post-quantum`
+ * 0.8.0 throws, so the catch is load-bearing: removing it would let the throw escape.
+ * The public-key half was not: `requireKey` throws `INVALID_KEY` on a length mismatch, and
  * it runs before the try block, so the rejection never reached the catch.
  *
  * This check is deliberately narrow and lives here rather than in `requireKey`.
@@ -124,7 +125,7 @@ export async function sign<A extends SignatureAlgorithm>(
       spec.signer.sign(toBytes(data), secretKey.bytes, { ...nobleOptions, extraEntropy: rnd }),
     );
   } finally {
-    // The vendored signer only wipes entropy it generated itself (F204-09).
+    // Neither signer wipes entropy the caller passed in (F204-09; SLH-DSA since 0.8.0).
     rnd.fill(0);
   }
 }
