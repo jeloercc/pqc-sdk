@@ -9,6 +9,10 @@
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"]
     },
+    "@pqc-sdk/core#test": {
+      "dependsOn": ["^build", "build"],
+      "outputs": ["coverage/**"]
+    },
     "@pqc-sdk/cli#test": {
       "dependsOn": ["^build", "build"],
       "outputs": []
