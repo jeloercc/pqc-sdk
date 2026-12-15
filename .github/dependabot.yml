@@ -36,7 +36,7 @@ updates:
       prefix: chore
       include: scope
     ignore:
-      # vitest 5 needs Node >= 22.12; engines (>=20) and CI stay on Node 20
+      # vitest 5 needs Node >= 22.12; engines (>=20.19) and CI stay on Node 20
       # (SCORECARD-REVIEW-2026-11, decision D1). `ignore` also applies to
       # security updates, so a fix released only in a new vitest major would
       # not arrive as a pull request.

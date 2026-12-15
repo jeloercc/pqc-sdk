@@ -5,7 +5,7 @@ roundtrip with ML-KEM-768 + AES-256-GCM), verified on the dates in each row.
 
 | Runtime              | Tested version             | Result              | Required flags/config                                                        |
 | -------------------- | -------------------------- | ------------------- | ---------------------------------------------------------------------------- |
-| Node                 | 24.11 (target ≥20)         | ✅                  | None                                                                         |
+| Node                 | 24.11 (target ≥20.19)      | ✅                  | None                                                                         |
 | Deno                 | 2.8.2                      | ✅                  | Import map until published; `--allow-read`                                   |
 | Cloudflare Workers   | wrangler 4 / local workerd | ✅                  | None — does not require `nodejs_compat`                                      |
 | Hermes (RN's engine) | standalone CLI 0.12        | ✅ engine validated | `crypto.getRandomValues` polyfill; transpile `class` (Metro does this in RN) |
@@ -79,7 +79,8 @@ handles the transitive dependencies (@noble/hashes) on its own.
 `"@noble/post-quantum/hybrid.js": "npm:@noble/post-quantum@^0.7.1/hybrid.js"`
 — alongside the existing `ml-kem.js`/`ml-dsa.js` mappings; without it Deno
 refuses the import with "not a dependency and not in import map". Once added,
-the roundtrip ran with no other changes.
+the roundtrip ran with no other changes. The import map has since moved to `^0.8.0`;
+that run has not been repeated.
 
 ## Cloudflare Workers (`examples/cloudflare-workers`)
 
