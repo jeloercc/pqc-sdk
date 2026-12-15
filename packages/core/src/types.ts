@@ -47,6 +47,40 @@ export interface KeyPair<A extends Algorithm = Algorithm> {
   readonly secretKey: SecretKey<A>;
 }
 
+/**
+ * Options for `pqc.encrypt`.
+ *
+ * @example
+ * ```ts
+ * import { pqc } from '@pqc-sdk/core';
+ *
+ * const pair = await pqc.keys.generate();
+ * const aad = new TextEncoder().encode('tenant-42/record-1234');
+ * const ciphertext = await pqc.encrypt('payload', pair.publicKey, { aad });
+ * ```
+ */
+export interface EncryptOptions {
+  /**
+   * Associated data: context that is authenticated with the ciphertext but not
+   * encrypted and **not stored in it**. The same bytes must be passed to
+   * `pqc.decrypt`, rebuilt by the caller from where the ciphertext was read
+   * (record id, recipient id, schema version), never from the ciphertext itself.
+   * Omitted or empty produces exactly the envelope `encrypt` produced before
+   * this option existed. Default: none.
+   */
+  readonly aad?: Uint8Array | undefined;
+}
+
+/** Options for `pqc.decrypt`: the `aad` given to `pqc.encrypt`, if any. */
+export interface DecryptOptions {
+  /**
+   * The associated data the ciphertext was encrypted with. A different, missing
+   * or extra value fails with `DECRYPTION_FAILED`, the same error as a tampered
+   * ciphertext. Default: none.
+   */
+  readonly aad?: Uint8Array | undefined;
+}
+
 /** Signing/verification options (FIPS 204 §5.2, optional context string). */
 export interface SignatureOptions {
   /** Context string of up to 255 bytes. Default: empty. */

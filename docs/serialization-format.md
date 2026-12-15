@@ -117,7 +117,7 @@ accepted side by side.
 
 - The 2-byte header `(version, headerId)` is bound as AES-GCM additional
   authenticated data: tampering with it fails the GCM tag even if the values
-  are individually valid.
+  are individually valid. A caller may bind more context after it (§2.5).
 - Header id values are reserved per algorithm; `0x01` = ml-kem-768,
   `0x02` = x-wing, `0x03` = ml-kem-512, `0x04` = ml-kem-1024. New
   algorithms take new ids; ids are never reused.
@@ -151,6 +151,29 @@ accepted side by side.
   rejected as truncated.
 - The AES-256 key is the ML-KEM-1024 shared secret used directly (uniform
   per FIPS 203, no KDF), fresh per message.
+
+### 2.5 Caller-supplied associated data (all one-shot versions)
+
+`pqc.encrypt` and `pqc.decrypt` accept an optional `aad` byte string. It changes
+**no field and no length** of any envelope above:
+
+- The AES-GCM additional authenticated data is the 2-byte header followed by the
+  caller's bytes: `version ‖ headerId ‖ aad`. No length prefix or separator is
+  needed, because the header has a fixed length.
+- **The `aad` is never stored in the envelope.** The decrypting side must supply
+  the same bytes, rebuilt from its own context (record id, recipient id, schema
+  version), never read from the ciphertext.
+- An absent or empty `aad` makes the additional data the header alone, so the
+  output is byte-for-byte what was produced before the option existed. Every
+  golden vector (§8) is of this form.
+- A different, missing or unexpected `aad` fails the GCM tag and is reported as
+  `DECRYPTION_FAILED`, indistinguishable from tampering. An envelope does not
+  say whether it was sealed with an `aad`.
+- `aad` is authenticated, not encrypted: it protects the association between a
+  ciphertext and its context, not the secrecy of that context. The SDK sets no
+  length limit; a service that takes it from a request should bound it.
+
+The streaming envelope (§9) does not accept an `aad`.
 
 ## 3. Signature (binary)
 
@@ -202,6 +225,8 @@ dedicated header or cross-algorithm test yet:
 | Stream whose `(version, header id)` is not one of `(0x03, 0x01)` ml-kem-768, `(0x04, 0x02)` x-wing, `(0x05, 0x03)` ml-kem-512, `(0x06, 0x04)` ml-kem-1024              | `INVALID_CIPHERTEXT`     |
 | Stream whose `(version, header id)` is valid but belongs to another algorithm than the decrypting key                                                                  | `INVALID_CIPHERTEXT`     |
 | Stream chunk-size exponent `e` outside `0..=24` (§9.2)                                                                                                                 | `INVALID_CIPHERTEXT`     |
+| `aad` that is not a usable `Uint8Array`, or `options` that is not an object, on one-shot `encrypt`/`decrypt` (§2.5)                                                    | `INVALID_AAD`            |
+| Wrong, missing or unexpected `aad` on one-shot `decrypt` (GCM tag failure)                                                                                             | `DECRYPTION_FAILED`      |
 | Tampered ciphertext / wrong key (GCM tag failure), one-shot or any stream chunk                                                                                        | `DECRYPTION_FAILED`      |
 | Stream truncated (ends without a chunk that authenticates as final) or with trailing bytes after the final chunk (§9.3)                                                | `DECRYPTION_FAILED`      |
 
