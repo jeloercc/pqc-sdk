@@ -3,7 +3,7 @@
  * VENDORED — do not edit to "improve" it. Keep the diff against upstream minimal.
  *
  * Source package : @noble/post-quantum
- * Version        : 0.7.1 (exact, as pinned in packages/core/package.json)
+ * Version        : 0.7.1 (exact; the npm dependency pin may be newer, see NOTICE.md)
  * Upstream file  : src/ml-kem.ts
  * Upstream repo  : https://github.com/paulmillr/noble-post-quantum
  * License        : MIT (c) 2024 Paul Miller — full text in ./NOTICE.md
@@ -28,6 +28,10 @@
  *   6. F203-18 cleanup follow-up: wipe owned PRF bytes, polynomial/products and partial
  *      helper state; use finally for assigned decapsulation buffers and wipe failed
  *      encapsulation candidates. Preserve borrowed inputs and detached return values.
+ *   7. Ported from upstream 0.8.0: both decapsulate() implementations work from one
+ *      snapshot of the ciphertext, so a caller buffer that changes mid-operation cannot
+ *      make decryption, comparison and implicit rejection see different bytes.
+ *   8. Ported from upstream 0.8.0: a prepared key throws if used after clean().
  *
  * Type checking: this repo compiles with `noUncheckedIndexedAccess: true`, which upstream
  * does not use. Every one of the 37 resulting errors across the three vendored files is
@@ -728,6 +732,9 @@ function createKyber(opts: TArg<KyberOpts>): TRet<MLKEM> {
     decapsulate: (cipherText: TArg<Uint8Array>, secretKey: TArg<Uint8Array>): TRet<Uint8Array> => {
       abytes(secretKey, secretCoder.bytesLen, 'secretKey'); // 768*k + 96
       abytes(cipherText, lengths.cipherText, 'cipherText'); // 32(du*k + dv)
+      // LOCAL MODIFICATION (upstream 0.8.0): decrypt, compare and derive the
+      // implicit-rejection key from one snapshot.
+      cipherText = copyBytes(cipherText);
       // test ← H(dk[384𝑘 ∶ 768𝑘 + 32])) .
       const k768 = secretCoder.bytesLen - 96;
       const start = k768 + 32;
@@ -778,9 +785,12 @@ function createKyber(opts: TArg<KyberOpts>): TRet<MLKEM> {
       const ek = copyBytes(publicKey); // detach from the caller before caching
       const publicKeyHash = HASH256(ek);
       const cached = KPKE.prepare(ek);
+      // LOCAL MODIFICATION (upstream 0.8.0): refuse use after clean().
+      let cleaned = false;
       return Object.freeze({
         publicKey: ek as TRet<Uint8Array>,
         encapsulate: (msg?: TArg<Uint8Array>) => {
+          if (cleaned) throw new Error('ML-KEM.encapsulate: prepared key used after clean()');
           // As in the non-prepared encapsulate: a generated message is the shared-secret
           // preimage and is wiped; a caller-supplied one is left untouched.
           const ownMsg = msg === undefined;
@@ -807,8 +817,11 @@ function createKyber(opts: TArg<KyberOpts>): TRet<MLKEM> {
           cipherText: TArg<Uint8Array>,
           secretKey: TArg<Uint8Array>
         ): TRet<Uint8Array> => {
+          if (cleaned) throw new Error('ML-KEM.decapsulate: prepared key used after clean()');
           abytes(secretKey, secretCoder.bytesLen, 'secretKey');
           abytes(cipherText, lengths.cipherText, 'cipherText');
+          // LOCAL MODIFICATION (upstream 0.8.0): one snapshot, as in the non-prepared path.
+          cipherText = copyBytes(cipherText);
           const [sk, ekEmbedded, storedHash, z] = secretCoder.decode(secretKey);
           // Under KEMPrepared's read-only publicKey contract, bind dk to the prepared key.
           // Together with publicKeyHash = H(ek) computed in prepare(), this is equivalent to (and
@@ -840,7 +853,12 @@ function createKyber(opts: TArg<KyberOpts>): TRet<MLKEM> {
             if (Kbar !== undefined) cleanBytes(Kbar);
           }
         },
-        clean: cached.clean,
+        clean: () => {
+          if (!cleaned) {
+            cached.clean();
+            cleaned = true;
+          }
+        },
       }) as TRet<KEMPrepared>;
     },
   });

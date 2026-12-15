@@ -56,7 +56,7 @@ signature this SDK produced before depended on ML-DSA alone, while the
 transition and public reports describe a theoretical quantum algorithm against
 structured-lattice problems (no practical effect today; not assessed in this
 repository). The primitive is `slh_dsa_sha2_128s` from `@noble/post-quantum`
-0.7.1, **used unmodified** — defects in it belong upstream, while how this SDK
+0.8.0, **used unmodified** — defects in it belong upstream, while how this SDK
 wraps it (key handling, hedged `addrnd` sampling, context checks, error
 mapping) is in scope here. Costs: a 7,856-byte signature versus 3,309 bytes
 for ML-DSA-65, and signing that takes seconds in pure JS; verification is in
@@ -75,8 +75,8 @@ than a self-assessed JS library — see the threat model below for what
 So you can assess whether the SDK fits your case:
 
 - `@noble/post-quantum` has no independent audit yet. Its most recent
-  self-audit (Apr 2026) covered 0.6.1; we now pin 0.7.1, which post-dates
-  that self-audit.
+  self-audit (Apr 2026) covered 0.6.1; we now pin 0.8.0, and the vendored
+  ML-KEM and ML-DSA copies are 0.7.1. Both post-date that self-audit.
 - As with any JavaScript implementation, there are no strict constant-time
   execution guarantees; local side-channel attacks are outside the threat
   model.

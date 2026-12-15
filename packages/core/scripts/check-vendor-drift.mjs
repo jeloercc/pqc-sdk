@@ -9,7 +9,9 @@
  *       the version pinned in packages/core/package.json.
  *   (b) baseline-drift — the "sha256 of the pristine copy, before local
  *       edits" digest recorded in NOTICE.md / a vendored file's own header no
- *       longer matches a fresh copy of that same file at the pinned version.
+ *       longer matches a fresh copy of that same file at the vendored version
+ *       (NOTICE.md "Version vendored"), which may trail the pin. The report
+ *       names that lag, but the lag alone does not count as drift.
  *       That digest is the documented starting point every listed
  *       modification is diffed against, so a mismatch means the record of
  *       what upstream looked like — not just our copy — needs a human look.
@@ -79,6 +81,13 @@ export function recordedDigestFromHeader(filePath) {
   return match ? match[0].toLowerCase() : null;
 }
 
+/** The version the vendored files were copied from, which may trail the pin. */
+export function recordedVersionFromNotice(noticePath) {
+  const notice = readFileSync(noticePath, 'utf8');
+  const match = notice.match(/\|\s*Version vendored\s*\|\s*\*\*([^*\s]+)\*\*/);
+  return match ? match[1] : null;
+}
+
 /** Real (network-hitting) fetchers. Swapped out for stubs in tests. */
 export function fetchLatestVersionFromNpm(packageName = PACKAGE) {
   return execFileSync('npm', ['view', packageName, 'version'], { encoding: 'utf8' }).trim();
@@ -107,6 +116,7 @@ export function evaluateDrift({
   const noticePath = join(coreDir, 'src/vendor/ml-kem/NOTICE.md');
   const files = vendoredFilesFor(coreDir);
 
+  const vendored = recordedVersionFromNotice(noticePath) ?? pin;
   const latest = fetchLatestVersion(PACKAGE);
   const versionDrift = latest !== pin;
 
@@ -126,7 +136,7 @@ export function evaluateDrift({
       continue;
     }
 
-    const fresh = sha256(fetchPristineSource(pin, file.upstream, PACKAGE));
+    const fresh = sha256(fetchPristineSource(vendored, file.upstream, PACKAGE));
     if (fresh !== recorded) {
       baselineMismatches.push({ file: file.rel, recorded, fresh });
     }
@@ -134,12 +144,28 @@ export function evaluateDrift({
 
   const hasDrift = versionDrift || baselineMismatches.length > 0;
   const issueTitle = `Vendoring drift: ${PACKAGE}`;
-  const reportBody = buildReportBody({ pin, latest, versionDrift, baselineMismatches, repo });
+  const reportBody = buildReportBody({
+    pin,
+    vendored,
+    latest,
+    versionDrift,
+    baselineMismatches,
+    repo,
+  });
 
-  return { pin, latest, versionDrift, baselineMismatches, hasDrift, issueTitle, reportBody };
+  return {
+    pin,
+    vendored,
+    latest,
+    versionDrift,
+    baselineMismatches,
+    hasDrift,
+    issueTitle,
+    reportBody,
+  };
 }
 
-export function buildReportBody({ pin, latest, versionDrift, baselineMismatches, repo }) {
+export function buildReportBody({ pin, vendored, latest, versionDrift, baselineMismatches, repo }) {
   const lines = [];
   lines.push('Automated vendoring-drift check for `@noble/post-quantum`.');
   lines.push('');
@@ -151,9 +177,13 @@ export function buildReportBody({ pin, latest, versionDrift, baselineMismatches,
     lines.push(`**(a) No newer version.** Pinned \`${pin}\` is the latest published version.`);
   }
   lines.push('');
+  if (vendored !== pin) {
+    lines.push(`Vendored sources are still at \`${vendored}\`; the pin is \`${pin}\`.`);
+    lines.push('');
+  }
   if (baselineMismatches.length > 0) {
     lines.push(
-      '**(b) A recorded pristine-copy digest no longer matches a fresh copy of upstream at the pinned version.** ' +
+      '**(b) A recorded pristine-copy digest no longer matches a fresh copy of upstream at the vendored version.** ' +
         'This means the documented baseline that our modifications are diffed against needs a human look — ' +
         'it may be a stale record, or it may mean a vendored file was edited outside the documented procedure:',
     );

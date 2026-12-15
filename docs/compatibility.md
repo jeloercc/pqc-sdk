@@ -79,7 +79,8 @@ handles the transitive dependencies (@noble/hashes) on its own.
 `"@noble/post-quantum/hybrid.js": "npm:@noble/post-quantum@^0.7.1/hybrid.js"`
 — alongside the existing `ml-kem.js`/`ml-dsa.js` mappings; without it Deno
 refuses the import with "not a dependency and not in import map". Once added,
-the roundtrip ran with no other changes.
+the roundtrip ran with no other changes. The import map has since moved to `^0.8.0`;
+that run has not been repeated.
 
 ## Cloudflare Workers (`examples/cloudflare-workers`)
 
