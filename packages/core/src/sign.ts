@@ -76,11 +76,12 @@ function hasWrongVerificationKeyLength(publicKey: PqcKey): boolean {
 }
 
 /**
- * Signs data with ML-DSA (FIPS 204) or, opt-in, SLH-DSA-SHA2-128s (FIPS 205),
+ * Signs data with ML-DSA (FIPS 204) or, opt-in, SLH-DSA-SHA2-128s (FIPS 205) or the
+ * ML-DSA-65 + Ed25519 hybrid `mldsa65-ed25519` (RFC 10073),
  * in hedged mode (randomized signing, both standards' default). Returns the
  * signature, whose length depends on the key's parameter set (2420 bytes for
  * ML-DSA-44, 3309 for ML-DSA-65, 4627 for ML-DSA-87, 7856 for
- * SLH-DSA-SHA2-128s). SLH-DSA-SHA2-128s signing is slow in JavaScript — on
+ * SLH-DSA-SHA2-128s, 3373 for mldsa65-ed25519). SLH-DSA-SHA2-128s signing is slow in JavaScript — on
  * the order of seconds per signature — and blocks the thread while it runs.
  *
  * @example
@@ -131,7 +132,7 @@ export async function sign<A extends SignatureAlgorithm>(
 }
 
 /**
- * Verifies an ML-DSA or SLH-DSA-SHA2-128s signature. Returns `false` for
+ * Verifies an ML-DSA, SLH-DSA-SHA2-128s or mldsa65-ed25519 signature. Returns `false` for
  * invalid or malformed signatures, and — per FIPS 204 §3.6.2, applied to both
  * families — for a public key of the wrong length. It never throws because of
  * a corrupted signature or a mis-sized key; it throws only when the key is not
