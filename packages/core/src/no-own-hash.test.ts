@@ -15,6 +15,8 @@ const FORBIDDEN =
 /** Files that may name a hash, with why. Adding one needs a reason here. */
 const ALLOWED: Record<string, string> = {
   'x-wing.ts': 'X-Wing combiner (draft-connolly-cfrg-xwing-kem): SHA3-256/SHAKE256 by the spec',
+  'composite.ts':
+    'mldsa65-ed25519 prehash (RFC 10073): SHA-512 by the spec; the profile refuses it',
 };
 
 function stripComments(source: string): string {

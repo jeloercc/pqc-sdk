@@ -428,7 +428,14 @@ describe('secret keys never appear in tool output', () => {
 // ─── cnsa2 profile ───────────────────────────────────────────────────────────
 
 describe('PQC_PROFILE=cnsa2', () => {
-  const REJECTED = ['ml-kem-512', 'ml-kem-768', 'x-wing', 'ml-dsa-44', 'ml-dsa-65'];
+  const REJECTED = [
+    'ml-kem-512',
+    'ml-kem-768',
+    'x-wing',
+    'ml-dsa-44',
+    'ml-dsa-65',
+    'mldsa65-ed25519',
+  ];
   let profiled: HandlerContext;
 
   beforeEach(() => {

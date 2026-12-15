@@ -13,6 +13,8 @@ import {
 } from './stream.js';
 import type {
   Algorithm,
+  DecryptOptions,
+  EncryptOptions,
   KeyPair,
   KeyUse,
   PqcKey,
@@ -156,8 +158,16 @@ export interface ProfileApi {
       expected: ExpectedKey<A, U>,
     ): PqcKey<A, U>;
   };
-  encrypt(data: Uint8Array | string, publicKey: KemPublic): Promise<Uint8Array>;
-  decrypt(ciphertext: Uint8Array, secretKey: KemSecret): Promise<Uint8Array>;
+  encrypt(
+    data: Uint8Array | string,
+    publicKey: KemPublic,
+    options?: EncryptOptions,
+  ): Promise<Uint8Array>;
+  decrypt(
+    ciphertext: Uint8Array,
+    secretKey: KemSecret,
+    options?: DecryptOptions,
+  ): Promise<Uint8Array>;
   encryptStream(
     publicKey: KemPublic,
     plaintext: AsyncIterable<Uint8Array>,
@@ -233,9 +243,10 @@ export function createProfileApi(profile: Profile): ProfileApi {
   // input is read.
   return Object.freeze({
     keys: Object.freeze(keys),
-    encrypt: async (data, publicKey) => await encrypt(data, key(publicKey, 'encrypt') as KemPublic),
-    decrypt: async (ciphertext, secretKey) =>
-      await decrypt(ciphertext, key(secretKey, 'decrypt') as KemSecret),
+    encrypt: async (data, publicKey, options) =>
+      await encrypt(data, key(publicKey, 'encrypt') as KemPublic, options),
+    decrypt: async (ciphertext, secretKey, options) =>
+      await decrypt(ciphertext, key(secretKey, 'decrypt') as KemSecret, options),
     encryptStream: (publicKey, plaintext, options) =>
       encryptStream(key(publicKey, 'encryptStream') as KemPublic, plaintext, options),
     decryptStream: (secretKey, ciphertext) =>

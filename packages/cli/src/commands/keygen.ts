@@ -23,7 +23,8 @@ export const keygen = defineCommand({
         'ml-kem-768 for the pure post-quantum KEM when FIPS certification scope or ' +
         'size/speed matter; ml-dsa-44/ml-dsa-65/ml-dsa-87 for signing, security ' +
         'category 2/3/5 respectively; slh-dsa-sha2-128s for opt-in hash-based ' +
-        'signing, FIPS 205, with 7856-byte signatures and slow signing). Default: x-wing, ' +
+        'signing, FIPS 205, with 7856-byte signatures and slow signing; mldsa65-ed25519 for ' +
+        'the ML-DSA-65 + Ed25519 hybrid, RFC 10073). Default: x-wing, ' +
         'or ml-kem-1024 with --profile cnsa2',
     },
     profile: PROFILE_ARG,

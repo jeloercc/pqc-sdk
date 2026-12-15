@@ -21,6 +21,7 @@ describe('@pqc-sdk/core', () => {
       'ml-dsa-65',
       'ml-dsa-87',
       'slh-dsa-sha2-128s',
+      'mldsa65-ed25519',
       'x-wing',
     ]);
   });

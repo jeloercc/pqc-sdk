@@ -39,9 +39,10 @@ function toNobleOptions(options?: SignatureOptions): { context: Uint8Array } | u
  * > it shall return false whenever the lengths of either of these inputs differ from
  * > their lengths specified in this standard."
  *
- * The signature half of that sentence is already satisfied — `@noble` returns `false`
- * for a wrong-length σ, and `verify`'s catch normalizes a throw to `false` besides. The
- * public-key half was not: `requireKey` throws `INVALID_KEY` on a length mismatch, and
+ * The signature half of that sentence is satisfied by `verify`'s catch. The vendored
+ * ML-DSA returns `false` for a wrong-length σ, but SLH-DSA from `@noble/post-quantum`
+ * 0.8.0 throws, so the catch is load-bearing: removing it would let the throw escape.
+ * The public-key half was not: `requireKey` throws `INVALID_KEY` on a length mismatch, and
  * it runs before the try block, so the rejection never reached the catch.
  *
  * This check is deliberately narrow and lives here rather than in `requireKey`.
@@ -75,11 +76,12 @@ function hasWrongVerificationKeyLength(publicKey: PqcKey): boolean {
 }
 
 /**
- * Signs data with ML-DSA (FIPS 204) or, opt-in, SLH-DSA-SHA2-128s (FIPS 205),
+ * Signs data with ML-DSA (FIPS 204) or, opt-in, SLH-DSA-SHA2-128s (FIPS 205) or the
+ * ML-DSA-65 + Ed25519 hybrid `mldsa65-ed25519` (RFC 10073),
  * in hedged mode (randomized signing, both standards' default). Returns the
  * signature, whose length depends on the key's parameter set (2420 bytes for
  * ML-DSA-44, 3309 for ML-DSA-65, 4627 for ML-DSA-87, 7856 for
- * SLH-DSA-SHA2-128s). SLH-DSA-SHA2-128s signing is slow in JavaScript — on
+ * SLH-DSA-SHA2-128s, 3373 for mldsa65-ed25519). SLH-DSA-SHA2-128s signing is slow in JavaScript — on
  * the order of seconds per signature — and blocks the thread while it runs.
  *
  * @example
@@ -124,18 +126,27 @@ export async function sign<A extends SignatureAlgorithm>(
       spec.signer.sign(toBytes(data), secretKey.bytes, { ...nobleOptions, extraEntropy: rnd }),
     );
   } finally {
-    // The vendored signer only wipes entropy it generated itself (F204-09).
+    // Neither signer wipes entropy the caller passed in (F204-09; SLH-DSA since 0.8.0).
     rnd.fill(0);
   }
 }
 
 /**
- * Verifies an ML-DSA or SLH-DSA-SHA2-128s signature. Returns `false` for
+ * Verifies an ML-DSA, SLH-DSA-SHA2-128s or mldsa65-ed25519 signature. Returns `false` for
  * invalid or malformed signatures, and — per FIPS 204 §3.6.2, applied to both
  * families — for a public key of the wrong length. It never throws because of
  * a corrupted signature or a mis-sized key; it throws only when the key is not
  * a signature public key at all (wrong algorithm, wrong use, unknown
  * algorithm) or when the context string exceeds 255 bytes.
+ *
+ * An oversized context is reported as a `PqcError` with code `INVALID_CONTEXT`,
+ * not as `false`. This is deliberate, and differs from FIPS 205 Algorithms 24
+ * and 25, which return `false` in that case (see
+ * `docs/compliance/FIPS-205-MATRIX.md` §3.8). A public key of the wrong length
+ * is checked first, so that combination returns `false`. If the context comes
+ * from untrusted input, check its length or catch the error.
+ *
+ * @throws {PqcError} `INVALID_CONTEXT` when `options.context` exceeds 255 bytes.
  *
  * @example
  * ```ts

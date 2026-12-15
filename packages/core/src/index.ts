@@ -11,6 +11,8 @@ export type { ExpectedKey, GenerateOptions } from './keys.js';
 export type { StreamOptions } from './stream.js';
 export type {
   Algorithm,
+  DecryptOptions,
+  EncryptOptions,
   KemAlgorithm,
   KeyPair,
   KeyUse,
@@ -70,6 +72,7 @@ export const SUPPORTED_ALGORITHMS = [
   'ml-dsa-65',
   'ml-dsa-87',
   'slh-dsa-sha2-128s',
+  'mldsa65-ed25519',
   'x-wing',
 ] as const;
 

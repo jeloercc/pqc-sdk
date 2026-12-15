@@ -25,9 +25,10 @@ const REJECTED = [
   'ml-dsa-44',
   'ml-dsa-65',
   'slh-dsa-sha2-128s',
+  'mldsa65-ed25519',
 ] as const;
 const KEM_REJECTED = ['ml-kem-512', 'ml-kem-768', 'x-wing'] as const;
-const SIGNER_REJECTED = ['ml-dsa-44', 'ml-dsa-65', 'slh-dsa-sha2-128s'] as const;
+const SIGNER_REJECTED = ['ml-dsa-44', 'ml-dsa-65', 'slh-dsa-sha2-128s', 'mldsa65-ed25519'] as const;
 
 const key = (algorithm: string, use: 'public' | 'secret') => ({
   algorithm,
@@ -438,5 +439,22 @@ describe('cnsa2 profile is a gate, not a format', () => {
     expect(all.filter((a) => !(CNSA2_ALGORITHMS as readonly string[]).includes(a))).toHaveLength(
       REJECTED.length,
     );
+  });
+});
+
+describe('cnsa2 profile: associated data', () => {
+  it('passes aad through encrypt and decrypt, and refuses the wrong aad', async () => {
+    const recipient = await cnsa2.keys.generate();
+    const aad = utf8.encode('record-42');
+
+    const ciphertext = await cnsa2.encrypt('secret', recipient.publicKey, { aad });
+
+    expect(
+      new TextDecoder().decode(await cnsa2.decrypt(ciphertext, recipient.secretKey, { aad })),
+    ).toBe('secret');
+    await expect(
+      cnsa2.decrypt(ciphertext, recipient.secretKey, { aad: utf8.encode('record-43') }),
+    ).rejects.toBeInstanceOf(PqcError);
+    await expect(cnsa2.decrypt(ciphertext, recipient.secretKey)).rejects.toBeInstanceOf(PqcError);
   });
 });

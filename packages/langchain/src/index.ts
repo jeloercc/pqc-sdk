@@ -116,13 +116,15 @@ const AlgorithmSchema = z
     'ml-dsa-65',
     'ml-dsa-87',
     'slh-dsa-sha2-128s',
+    'mldsa65-ed25519',
   ])
   .default('x-wing')
   .describe(
     'Algorithm to use. For encryption: x-wing (PQ+classical hybrid, default), ' +
       'ml-kem-768 (FIPS 203 cat.3), ml-kem-512 (lighter, cat.1), ml-kem-1024 (strongest, cat.5). ' +
       'For signatures: ml-dsa-65 (recommended, FIPS 204 cat.3); slh-dsa-sha2-128s (opt-in, ' +
-      'FIPS 205 hash-based, 7856-byte signatures, signing takes seconds).',
+      'FIPS 205 hash-based, 7856-byte signatures, signing takes seconds), mldsa65-ed25519 ' +
+      '(ML-DSA-65 + Ed25519 hybrid, RFC 10073).',
   );
 
 type AlgorithmInput = z.infer<typeof AlgorithmSchema>;

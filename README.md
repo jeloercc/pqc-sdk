@@ -244,12 +244,12 @@ npx @pqc-sdk/cli init
 
 ## Packages
 
-| Package                                                        | What it does                                                                             |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [`@pqc-sdk/core`](https://www.npmjs.com/package/@pqc-sdk/core) | The SDK — encryption, signatures, key handling, streaming. Node 20+, Deno, Workers, RN.  |
-| [`@pqc-sdk/cli`](https://www.npmjs.com/package/@pqc-sdk/cli)   | `pqc init / keygen / encrypt / decrypt / audit` — dev scaffolding and file-level crypto. |
-| [`@pqc-sdk/mcp-server`](./packages/mcp-server/)                | MCP stdio server — PQC tools for any MCP host; secret keys stay in a local keystore.     |
-| [`@pqc-sdk/langchain`](./packages/langchain/)                  | LangChain / LangGraph tools via `createPqcTools`; keys stay in your own storage.         |
+| Package                                                        | What it does                                                                                        |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [`@pqc-sdk/core`](https://www.npmjs.com/package/@pqc-sdk/core) | The SDK — encryption, signatures, key handling, streaming. Node 20.19+ / 22.12+, Deno, Workers, RN. |
+| [`@pqc-sdk/cli`](https://www.npmjs.com/package/@pqc-sdk/cli)   | `pqc init / keygen / encrypt / decrypt / audit` — dev scaffolding and file-level crypto.            |
+| [`@pqc-sdk/mcp-server`](./packages/mcp-server/)                | MCP stdio server — PQC tools for any MCP host; secret keys stay in a local keystore.                |
+| [`@pqc-sdk/langchain`](./packages/langchain/)                  | LangChain / LangGraph tools via `createPqcTools`; keys stay in your own storage.                    |
 
 **All passing in CI · 90 %+ coverage on core**
 
@@ -271,6 +271,7 @@ Signatures
   ml-dsa-65       FIPS 204 §5 (security category 3)   ← recommended
   ml-dsa-87       FIPS 204 §5 (security category 5)
   slh-dsa-sha2-128s  FIPS 205 (security category 1)  ← opt-in, hash-based
+  mldsa65-ed25519    RFC 10073                       ← ML-DSA-65 + Ed25519 hybrid
 ```
 
 **Why X-Wing by default?** A break in either the classical (X25519) or
@@ -413,6 +414,32 @@ for a regulatory mandate, you likely need a CMVP-validated module. Open an
 issue if you have a concrete use case.
 
 ---
+
+## Hybrid signatures: ML-DSA-65 + Ed25519
+
+`mldsa65-ed25519` is the composite signature of
+[RFC 10073](https://www.rfc-editor.org/rfc/rfc10073) (`id-MLDSA65-Ed25519-SHA512`):
+every signature carries an ML-DSA-65 and an Ed25519 half over the same message,
+and verification requires both, so forging a signature on a **new** message takes
+a break of both schemes.
+
+It is **not** strongly unforgeable: if one half is broken, an attacker can replace
+it and obtain a second valid signature for a message that was already signed. Do
+not use it where a signature must be unique for its message (RFC 10073 §9.2.2),
+and do not reuse either half of a key outside this algorithm.
+
+```ts
+import { pqc } from '@pqc-sdk/core';
+
+const signer = await pqc.keys.generate({ algorithm: 'mldsa65-ed25519' });
+const signature = await pqc.sign('release v1.2.3', signer.secretKey); // 3373 bytes
+await pqc.verify('release v1.2.3', signature, signer.publicKey); // true
+```
+
+It is opt-in, `ml-dsa-65` stays the recommended default, and it carries no FIPS
+conformance claim. Byte layouts are in
+[`docs/serialization-format.md` §1.1](./docs/serialization-format.md). X.509
+encodings from the RFC are not implemented.
 
 ## Monorepo structure
 
