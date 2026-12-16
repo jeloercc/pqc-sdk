@@ -280,6 +280,41 @@ reasoning behind TLS `X25519MLKEM768`, Signal's PQXDH, and the BSI/ANSSI
 hybrid recommendations. Use `ml-kem-768` when FIPS certification scope or
 binary size dominate.
 
+**CNSA 2.0 profile.** The defaults are not CNSA 2.0 choices. One option selects
+the parameter sets CNSA 2.0 specifies (ML-KEM-1024 for key establishment,
+ML-DSA-87 for signatures) and refuses everything else:
+
+```ts
+import { pqc } from '@pqc-sdk/core';
+
+const cnsa2 = pqc.profile('cnsa2');
+
+const recipient = await cnsa2.keys.generate(); // ml-kem-1024
+const ciphertext = await cnsa2.encrypt('hello', recipient.publicKey);
+const plaintext = await cnsa2.decrypt(ciphertext, recipient.secretKey);
+
+const signer = await cnsa2.keys.generate({ algorithm: 'ml-dsa-87' });
+const signature = await cnsa2.sign('hello', signer.secretKey);
+const verified = await cnsa2.verify('hello', signature, signer.publicKey);
+
+// await cnsa2.keys.generate({ algorithm: 'x-wing' });
+// → PqcError[PROFILE_VIOLATION]: Profile cnsa2 does not allow x-wing; allowed: ml-kem-1024 (key establishment), ml-dsa-87 (signatures)
+```
+
+The same option exists everywhere: `--profile cnsa2` in the CLI,
+`PQC_PROFILE=cnsa2` for the MCP server, `createPqcTools({ profile: 'cnsa2' })`
+for LangChain. A key, token or ciphertext of any other algorithm fails with
+`PROFILE_VIOLATION`, including on `verify` (it throws rather than answering
+`false`). Defaults, formats and existing vectors are unchanged: the profile
+adds no format byte. A runnable version is in `examples/node/cnsa2.js`, and
+`CNSA2_ALGORITHMS` lists the two algorithms.
+
+The profile restricts algorithm choice; it is not a certification. This SDK is
+not a validated cryptographic module (no CMVP), and CNSA 2.0 also covers
+protocols, firmware signing and other layers outside an SDK. See
+[`docs/compliance/CNSA-2.0-MATRIX.md`](docs/compliance/CNSA-2.0-MATRIX.md) for each
+requirement, its evidence, and what is out of scope.
+
 ---
 
 ## How this is verified

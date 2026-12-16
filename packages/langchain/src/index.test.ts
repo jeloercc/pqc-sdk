@@ -385,3 +385,138 @@ describe('secret keys never appear in tool output', () => {
     }
   });
 });
+
+// ─── cnsa2 profile ───────────────────────────────────────────────────────────
+
+describe("createPqcTools({ profile: 'cnsa2' })", () => {
+  const profiled = (extra: Partial<CreatePqcToolsOptions> = {}) =>
+    createPqcTools({ ...baseOptions(), enableSign: true, profile: 'cnsa2', ...extra });
+
+  it('keeps the same tool names and leaves the default tool set unchanged', () => {
+    const names = (tools: StructuredToolInterface[]) => tools.map((t) => t.name);
+    const plain = createPqcTools({ ...baseOptions(), enableSign: true });
+
+    expect(names(profiled())).toEqual(names(plain));
+    expect(byName(plain, 'pqc_encrypt')).toBe(pqcEncryptTool);
+    expect(byName(plain, 'pqc_verify')).toBe(pqcVerifyTool);
+    expect(byName(plain, 'pqc_algorithms')).toBe(pqcAlgorithmsTool);
+  });
+
+  it('generates ml-kem-1024 by default and ml-dsa-87 on request', async () => {
+    const tools = profiled();
+
+    expect((await invoke(byName(tools, 'pqc_keygen'), {}))['algorithm']).toBe('ml-kem-1024');
+    expect(
+      (await invoke(byName(tools, 'pqc_keygen'), { algorithm: 'ml-dsa-87' }))['algorithm'],
+    ).toBe('ml-dsa-87');
+  });
+
+  it('advertises only the profile algorithms in the keygen schema', async () => {
+    const schema = byName(profiled(), 'pqc_keygen').schema as unknown;
+    const rejected = ['x-wing', 'ml-kem-768', 'ml-dsa-65', 'ml-dsa-44'];
+
+    for (const algorithm of rejected) {
+      const message = await invokeError(byName(profiled(), 'pqc_keygen'), { algorithm });
+      expect(message).toContain('ml-kem-1024');
+    }
+    expect(JSON.stringify(schema)).not.toContain('x-wing');
+  });
+
+  it('round-trips encrypt/decrypt and sign/verify', async () => {
+    const tools = profiled();
+    const kem = await keygen(tools, 'ml-kem-1024');
+    const dsa = await keygen(tools, 'ml-dsa-87');
+
+    const { ciphertextHex } = await invoke(byName(tools, 'pqc_encrypt'), {
+      publicToken: kem.publicToken,
+      plaintext: 'secret',
+    });
+    const decrypted = await invoke(byName(tools, 'pqc_decrypt'), {
+      keyId: kem.keyId,
+      ciphertextHex,
+    });
+    const { signatureHex } = await invoke(byName(tools, 'pqc_sign'), {
+      keyId: dsa.keyId,
+      message: 'doc',
+    });
+    const verified = await invoke(byName(tools, 'pqc_verify'), {
+      message: 'doc',
+      signatureHex,
+      publicToken: dsa.publicToken,
+    });
+
+    expect(decrypted['plaintext']).toBe('secret');
+    expect(verified['verified']).toBe(true);
+  });
+
+  it.each(['x-wing', 'ml-kem-768'])('encrypt refuses a %s token', async (algorithm) => {
+    const { publicToken } = await keygen(createPqcTools(baseOptions()), algorithm);
+
+    const message = await invokeError(byName(profiled(), 'pqc_encrypt'), {
+      publicToken,
+      plaintext: 'x',
+    });
+
+    expect(message).toMatch(/^PqcError\[PROFILE_VIOLATION\]/);
+    expect(message).toContain('cnsa2');
+  });
+
+  it('decrypt and sign refuse stored keys outside the profile', async () => {
+    const plain = createPqcTools({ ...baseOptions(), enableSign: true });
+    const kem = await keygen(plain, 'ml-kem-768');
+    const dsa = await keygen(plain, 'ml-dsa-65');
+    const { ciphertextHex } = await invoke(byName(plain, 'pqc_encrypt'), {
+      publicToken: kem.publicToken,
+      plaintext: 'x',
+    });
+    const tools = profiled();
+
+    expect(
+      await invokeError(byName(tools, 'pqc_decrypt'), { keyId: kem.keyId, ciphertextHex }),
+    ).toMatch(/^PqcError\[PROFILE_VIOLATION\]/);
+    expect(
+      await invokeError(byName(tools, 'pqc_sign'), { keyId: dsa.keyId, message: 'doc' }),
+    ).toMatch(/^PqcError\[PROFILE_VIOLATION\]/);
+  });
+
+  it('verify errors for a signer outside the profile instead of answering false', async () => {
+    const plain = createPqcTools({ ...baseOptions(), enableSign: true });
+    const dsa = await keygen(plain, 'ml-dsa-65');
+    const { signatureHex } = await invoke(byName(plain, 'pqc_sign'), {
+      keyId: dsa.keyId,
+      message: 'doc',
+    });
+
+    const message = await invokeError(byName(profiled(), 'pqc_verify'), {
+      message: 'doc',
+      signatureHex,
+      publicToken: dsa.publicToken,
+    });
+
+    expect(message).toMatch(/^PqcError\[PROFILE_VIOLATION\]/);
+  });
+
+  it('pqc_algorithms lists only the profile algorithms', async () => {
+    const data = await invoke(byName(profiled(), 'pqc_algorithms'), {});
+
+    expect(data).toEqual({
+      profile: 'cnsa2',
+      supported: ['ml-kem-1024', 'ml-dsa-87'],
+      fips: ['ml-kem-1024', 'ml-dsa-87'],
+    });
+  });
+
+  it('rejects an unknown profile when the tools are built', () => {
+    const build = () =>
+      createPqcTools({ ...baseOptions(), profile: 'CNSA2' as unknown as 'cnsa2' });
+
+    expect(build).toThrow(/UNSUPPORTED_PROFILE|Unsupported profile/);
+  });
+
+  it('does not leak the profile into tools built without it', async () => {
+    profiled();
+    const tools = createPqcTools(baseOptions());
+
+    expect((await invoke(byName(tools, 'pqc_keygen'), {}))['algorithm']).toBe('x-wing');
+  });
+});

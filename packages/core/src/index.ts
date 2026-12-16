@@ -1,5 +1,6 @@
 import { encrypt, decrypt } from './encrypt.js';
 import { deserialize, generate, serialize } from './keys.js';
+import { createProfileApi } from './profile.js';
 import { sign, verify } from './sign.js';
 import { decryptWebStream, encryptWebStream } from './stream-web.js';
 import { collectDecryptStream, decryptStream, encryptStream } from './stream.js';
@@ -111,6 +112,16 @@ export const FIPS_ALGORITHMS = [
 
 export type FipsAlgorithm = (typeof FIPS_ALGORITHMS)[number];
 
+export {
+  CNSA2_ALGORITHMS,
+  PROFILES,
+  assertProfile,
+  requireProfileAlgorithm,
+  type Cnsa2Algorithm,
+  type Profile,
+  type ProfileApi,
+} from './profile.js';
+
 /**
  * SDK entry point: post-quantum hybrid encryption and digital signatures
  * with safe defaults, zero configuration.
@@ -157,4 +168,6 @@ export const pqc = {
   decryptWebStream,
   sign,
   verify,
+  /** @see {@link createProfileApi} — `pqc.profile('cnsa2')`. */
+  profile: createProfileApi,
 } as const;

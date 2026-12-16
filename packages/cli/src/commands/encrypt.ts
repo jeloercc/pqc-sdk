@@ -14,6 +14,7 @@ import {
 } from '../input.js';
 import { readKemKeyFile } from '../keyfiles.js';
 import { pipeToOutput, writeOutput } from '../output.js';
+import { PROFILE_ARG, requireAllowedByProfile, resolveProfile } from '../profile.js';
 import { item, ok, warn } from '../ui.js';
 
 export const encrypt = defineCommand({
@@ -46,8 +47,10 @@ export const encrypt = defineCommand({
       type: 'string',
       description: MAX_SIZE_DESCRIPTION,
     },
+    profile: PROFILE_ARG,
   },
   run: friendlyRun(async ({ args }) => {
+    const profile = resolveProfile(args.profile);
     const size = await assertReadableInput(args.input, sizeGuardOptions(args['max-size'], warn));
     const outPath = args.out ?? `${args.input}.enc`;
     if (!args.force && existsSync(outPath)) {
@@ -55,6 +58,7 @@ export const encrypt = defineCommand({
     }
 
     const publicKey = await readKemKeyFile(args.key, 'public');
+    requireAllowedByProfile(profile, publicKey.algorithm);
 
     if (size <= STREAMING_THRESHOLD_BYTES) {
       // A Buffer already is a Uint8Array: no defensive copy (encrypt never

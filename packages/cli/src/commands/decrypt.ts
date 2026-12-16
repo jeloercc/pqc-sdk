@@ -14,6 +14,7 @@ import {
 } from '../input.js';
 import { readKemKeyFile } from '../keyfiles.js';
 import { pipeToOutput, writeOutput } from '../output.js';
+import { PROFILE_ARG, requireAllowedByProfile, resolveProfile } from '../profile.js';
 import { item, ok, warn } from '../ui.js';
 
 // Algorithm ID -> streaming version (serialization-format.md §9.1).
@@ -54,8 +55,10 @@ export const decrypt = defineCommand({
       type: 'string',
       description: MAX_SIZE_DESCRIPTION,
     },
+    profile: PROFILE_ARG,
   },
   run: friendlyRun(async ({ args }) => {
+    const profile = resolveProfile(args.profile);
     await assertReadableInput(args.input, sizeGuardOptions(args['max-size'], warn));
     const outPath =
       args.out ?? (args.input.endsWith('.enc') ? args.input.slice(0, -4) : `${args.input}.dec`);
@@ -64,6 +67,7 @@ export const decrypt = defineCommand({
     }
 
     const secretKey = await readKemKeyFile(args.key, 'secret');
+    requireAllowedByProfile(profile, secretKey.algorithm);
 
     // Dispatch on the envelope's version and algorithm ID
     // (docs/serialization-format.md §2, §9) — not file size. A streaming
