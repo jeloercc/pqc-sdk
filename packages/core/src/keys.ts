@@ -101,7 +101,12 @@ export async function generate(options?: GenerateOptions): Promise<KeyPair> {
     }
     throw cause;
   }
-  return Promise.resolve(generateKeyPairFromSeed(algorithm, seed));
+  try {
+    return Promise.resolve(generateKeyPairFromSeed(algorithm, seed));
+  } finally {
+    // The seed is secret-key material and this function owns it: no caller ever sees it.
+    seed.fill(0);
+  }
 }
 
 /**
