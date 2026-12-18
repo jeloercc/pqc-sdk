@@ -121,13 +121,19 @@ export async function sign<A extends SignatureAlgorithm>(
     }
     throw cause;
   }
+  const message = toBytes(data);
   try {
     return Promise.resolve(
-      spec.signer.sign(toBytes(data), secretKey.bytes, { ...nobleOptions, extraEntropy: rnd }),
+      spec.signer.sign(message, secretKey.bytes, { ...nobleOptions, extraEntropy: rnd }),
     );
   } finally {
     // Neither signer wipes entropy the caller passed in (F204-09; SLH-DSA since 0.8.0).
     rnd.fill(0);
+    // A string message was encoded by the SDK, which owns that copy; a caller's
+    // Uint8Array is theirs and is left alone.
+    if (typeof data === 'string') {
+      message.fill(0);
+    }
   }
 }
 
