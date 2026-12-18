@@ -139,7 +139,7 @@ export function generateKeyPairFromSeed<A extends Algorithm>(
  * ```ts
  * import { pqc } from '@pqc-sdk/core';
  *
- * const pair = await pqc.keys.generate();
+ * const pair = await pqc.keys.generate({ algorithm: 'ml-kem-768' });
  * const token = pqc.keys.serialize(pair.publicKey);
  * // "pqcv1.ml-kem-768.public.h1q3…"
  * ```
@@ -173,7 +173,8 @@ export interface ExpectedKey<A extends Algorithm = Algorithm, U extends KeyUse =
  * ```ts
  * import { pqc } from '@pqc-sdk/core';
  *
- * const token = pqc.keys.serialize((await pqc.keys.generate()).publicKey);
+ * const pair = await pqc.keys.generate({ algorithm: 'ml-kem-768' });
+ * const token = pqc.keys.serialize(pair.publicKey);
  * // Narrow to a typed key by asserting the expected algorithm and use:
  * const publicKey = pqc.keys.deserialize(token, { algorithm: 'ml-kem-768', use: 'public' });
  * const ciphertext = await pqc.encrypt('payload', publicKey);

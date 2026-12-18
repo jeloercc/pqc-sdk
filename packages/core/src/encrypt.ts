@@ -164,8 +164,9 @@ export async function encrypt(
 
 /**
  * Decrypts a ciphertext produced by {@link encrypt}, discriminating the
- * envelope on its leading version byte (`0x01` = ml-kem-768 v1, `0x02` =
- * x-wing v2; unknown versions fail with `INVALID_CIPHERTEXT`). If the
+ * envelope on its leading version byte (`0x01` = ml-kem-768, `0x02` = x-wing,
+ * `0x03` = ml-kem-512, `0x04` = ml-kem-1024; unknown versions fail with
+ * `INVALID_CIPHERTEXT`). If the
  * ciphertext was tampered with or the key does not match, it throws
  * {@link PqcError} with code `DECRYPTION_FAILED` — it never returns
  * corrupted data.
