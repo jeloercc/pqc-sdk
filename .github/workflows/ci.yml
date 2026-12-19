@@ -41,7 +41,7 @@ jobs:
         run: node --experimental-test-coverage --test scripts/__tests__/contributor-policy.test.mjs
 
       - name: Test the release publisher
-        run: node --test scripts/__tests__/publish-release.test.mjs
+        run: node --test scripts/__tests__/publish-release.test.mjs scripts/__tests__/check-version-commit.test.mjs
 
       - name: Lint
         run: pnpm lint
@@ -52,6 +52,8 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Stages every package as the release does and compares what `npm pack
+      # --dry-run` would put in each tarball with what is expected.
       - name: Check that every package can be assembled for publishing
         run: PUBLISH_DRY_RUN=1 node scripts/publish-release.mjs packages
 

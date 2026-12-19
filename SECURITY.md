@@ -191,6 +191,38 @@ by hand:
 Dependabot applies `ignore` to security updates too, so a fix released only
 in one of those new majors would have to be picked up by hand. None of them
 is a runtime dependency of a published package.
+
+### Release pipeline
+
+`.github/workflows/release.yml` is split so that code installed from
+dependencies never runs where an OIDC token can be requested. The job that
+publishes (`publish`) is the only one with `id-token: write`; it installs
+nothing and runs only checked-in Node code (`scripts/publish-release.mjs`) with
+the `npm` and `gh` already on the runner. Jobs that install dependencies and run
+their code (`version-pr`, `build`, `sbom`) cannot request an OIDC token.
+
+Two limits remain, and are stated here rather than assumed away:
+
+- **Built files.** `dist/` is produced by `build`, which runs the build tools
+  from the lockfile. The publisher copies those files as they are and cannot
+  verify them, so provenance links a package to the workflow run that published it,
+  not to a reproducible build. A compromised build tool could change what is
+  shipped.
+- **The version PR.** `version-pr` runs dependency code with a token that can
+  push the version branch and open the PR, so a compromised dependency could
+  shape that PR, for example by editing `scripts/`. GitHub does not let
+  `GITHUB_TOKEN` push changes to workflow files, but other files are in reach.
+  Two things stand in the way. A maintainer reviews the PR before merging it.
+  And before anything is published, `publish` runs
+  `scripts/check-version-commit.mjs` over every commit since the last release
+  tags that changes a `version` line of a package manifest: such a commit may
+  change only that one line, package changelogs and consumed changesets, and
+  any other file makes the release fail. The check goes by what a commit
+  changes, not by its subject or merge method, and runs the copy of itself from
+  the last released commit (the copy in the tree being released only when that
+  commit has none, as for the first release after it was added). It does not
+  read changelog text, and it does not replace the maintainer's review.
+
 Published tarballs include source maps (`*.js.map` / `*.cjs.map`) — expected for
 this MIT project, noted here so it is a conscious choice.
 

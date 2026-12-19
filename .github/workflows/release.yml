@@ -83,7 +83,9 @@ jobs:
 
   build:
     needs: version-pr
-    if: needs.version-pr.outputs.hasChangesets == 'false'
+    # Fail open: if the output were ever missing, the idempotent publish still runs
+    # (it skips versions already on npm) instead of the run ending green with no release.
+    if: needs.version-pr.outputs.hasChangesets != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -111,6 +113,9 @@ jobs:
       - name: Collect the built files
         run: |
           for dir in packages/*/; do
+            # Private packages are never published; the publisher skips them too.
+            [ -f "${dir}package.json" ] || continue
+            if jq -e '.private == true' "${dir}package.json" >/dev/null; then continue; fi
             mkdir -p "$RUNNER_TEMP/release-dist/$(basename "$dir")"
             cp -R "${dir}dist" "$RUNNER_TEMP/release-dist/$(basename "$dir")/dist"
           done
@@ -137,6 +142,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # history and release tags, for the check below
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -144,6 +150,23 @@ jobs:
           node-version: 24
           package-manager-cache: false
           registry-url: https://registry.npmjs.org
+
+      # The version PR is built by a job that runs dependency code with a write
+      # token, so what it can change is checked here, before anything publishes:
+      # every commit since the last release that bumps a version may only change
+      # versions, changelogs and consumed changesets. The checker is read from the
+      # last released commit, so a version PR cannot weaken the check that looks at
+      # it; the copy in this tree is used only when that commit has none.
+      - name: Check what the version commits change
+        run: |
+          checker=scripts/check-version-commit.mjs
+          latest="$(git tag --list '@pqc-sdk/core@*' --merged HEAD --sort=-v:refname | head -n 1)"
+          if [ -n "$latest" ] && git cat-file -e "$latest:$checker" 2>/dev/null; then
+            git show "$latest:$checker" > "$RUNNER_TEMP/check-version-commit.mjs"
+          else
+            cp "$checker" "$RUNNER_TEMP/check-version-commit.mjs"
+          fi
+          node "$RUNNER_TEMP/check-version-commit.mjs"
 
       # Trusted publishing (OIDC) needs npm >= 11.5.1: the publish step runs
       # the `npm` on PATH. Node 24.5.0 and later bundle npm >= 11.5.1,

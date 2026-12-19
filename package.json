@@ -16,8 +16,7 @@
     "lint:scripts": "eslint scripts",
     "check:readme": "node scripts/check-readme-snippets.mjs",
     "changeset": "changeset",
-    "version-packages": "changeset version",
-    "release": "turbo run build --filter=\"./packages/*\" && pnpm publish -r --no-git-checks && changeset tag"
+    "version-packages": "changeset version"
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.1",

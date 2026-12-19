@@ -13,15 +13,18 @@
  * Usage: node scripts/publish-release.mjs <directory with <package>/dist>
  *
  * A version already in the registry is skipped. On a re-run of the workflow
- * (GITHUB_RUN_ATTEMPT > 1) a published version with no GitHub release gets
- * one, and every current version is reported so missing SBOMs are attached.
+ * (GITHUB_RUN_ATTEMPT > 1) a published version with no GitHub release gets one,
+ * and every current version is reported so missing SBOMs are attached. A new
+ * push only warns about such a version: it would create the tag at the new
+ * commit, which is not the one that was published.
  *
- * PUBLISH_DRY_RUN=1 only assembles every package; `<directory>` can then be
- * packages/ itself. Writes `publishedPackages` (JSON array of
+ * PUBLISH_DRY_RUN=1 only assembles every package and checks, with
+ * `npm pack --dry-run`, the files each tarball would hold; `<directory>` can
+ * then be packages/ itself. Writes `publishedPackages` (JSON array of
  * { name, version }) to GITHUB_OUTPUT.
  */
 
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   copyFileSync,
@@ -39,6 +42,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 const REGISTRY = 'https://registry.npmjs.org/';
+// Plain releases of our own scope only: a prerelease would need a dist-tag, and
+// the name and version end up in registry URLs, git tags and file names.
+const PACKAGE_NAME = /^@pqc-sdk\/[a-z0-9-]+$/;
+const PLAIN_VERSION = /^\d+\.\d+\.\d+$/;
 const DEPENDENCY_FIELDS = [
   'dependencies',
   'devDependencies',
@@ -53,6 +60,12 @@ export function readPackages(root) {
     if (!existsSync(join(dir, 'package.json'))) continue;
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     if (manifest.private) continue;
+    if (!PACKAGE_NAME.test(manifest.name ?? '')) {
+      throw new Error(`${entry}: unsupported package name ${JSON.stringify(manifest.name)}`);
+    }
+    if (!PLAIN_VERSION.test(manifest.version ?? '')) {
+      throw new Error(`${manifest.name}: unsupported version ${JSON.stringify(manifest.version)}`);
+    }
     packages.push({ root, dir, manifest, name: manifest.name, version: manifest.version });
   }
   return sortByDependencies(packages);
@@ -128,6 +141,26 @@ export function stagePackage(pkg, packages, dist, stage) {
   return stage;
 }
 
+// What `npm pack` reports for a staged package must be exactly what was staged:
+// the three checked-in files, the built files and the targets of `bin`.
+export function assertPackedFiles(pkg, files) {
+  const allowed = new Set(['package.json', 'README.md', 'LICENSE']);
+  const unexpected = files.filter((file) => !allowed.has(file) && !file.startsWith('dist/'));
+  if (unexpected.length > 0) {
+    throw new Error(`${pkg.name}: the tarball would hold ${unexpected.join(', ')}`);
+  }
+  const bins = Object.values(
+    typeof pkg.manifest.bin === 'string' ? { bin: pkg.manifest.bin } : (pkg.manifest.bin ?? {}),
+  ).map((target) => target.replace(/^\.\//, ''));
+  const missing = [...allowed, ...bins].filter((file) => !files.includes(file));
+  if (missing.length > 0) {
+    throw new Error(`${pkg.name}: the tarball would lack ${missing.join(', ')}`);
+  }
+  if (!files.some((file) => file.startsWith('dist/'))) {
+    throw new Error(`${pkg.name}: the tarball would hold no built files`);
+  }
+}
+
 export function releaseNotes(changelog, version) {
   const lines = changelog.split('\n');
   const start = lines.indexOf(`## ${version}`);
@@ -148,6 +181,9 @@ export async function publishRelease({ packages, directory, staging, io, rerun, 
     const stage = published
       ? undefined
       : stagePackage(pkg, packages, join(directory, entry, 'dist'), join(staging, entry));
+    // What `npm pack` would put in the tarball is checked on the real run too: the
+    // built files here are the ones that ship, not the ones CI saw.
+    if (stage) assertPackedFiles(pkg, io.packFiles(stage));
     plan.push({ pkg, stage, published });
   }
   if (dryRun) return [];
@@ -159,7 +195,7 @@ export async function publishRelease({ packages, directory, staging, io, rerun, 
       io.publish(stage);
     } else if (!rerun) {
       if (!io.releaseExists(tag)) {
-        console.log(`::warning::${tag} is on npm but has no GitHub release`);
+        console.log(`::warning::${tag} is on npm but has no GitHub release; re-run the jobs`);
       }
       continue;
     }
@@ -169,13 +205,24 @@ export async function publishRelease({ packages, directory, staging, io, rerun, 
   return released;
 }
 
-function command(file, args, input) {
-  return execFileSync(file, args, {
+// Returns stdout. What the command wrote to stderr is passed on when it succeeds
+// (npm reports the provenance statement there) and kept on the error when it fails.
+export function command(file, args, input) {
+  const result = spawnSync(file, args, {
     input,
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    const error = new Error(`${file} ${args[0]} exited with ${result.status}: ${result.stderr}`);
+    error.status = result.status;
+    error.stderr = result.stderr;
+    throw error;
+  }
+  if (result.stderr) process.stderr.write(result.stderr);
+  return result.stdout;
 }
 
 export function createIo({ env = process.env, run = command, fetchImpl = globalThis.fetch } = {}) {
@@ -200,6 +247,12 @@ export function createIo({ env = process.env, run = command, fetchImpl = globalT
           REGISTRY,
         ]),
       );
+    },
+    packFiles(stage) {
+      const [report] = JSON.parse(
+        run('npm', ['pack', '--dry-run', '--json', '--ignore-scripts', resolve(stage)]),
+      );
+      return report.files.map((file) => file.path);
     },
     releaseExists(tag) {
       try {
