@@ -53,7 +53,8 @@ declare const __PQC_CORE_VERSION__: string;
 export const version = __PQC_CORE_VERSION__;
 
 /**
- * Implemented PQC algorithms (FIPS 203, FIPS 204, and the X-Wing hybrid KEM
+ * Implemented PQC algorithms (FIPS 203, FIPS 204, the opt-in FIPS 205
+ * SLH-DSA-SHA2-128s, the mldsa65-ed25519 composite signature, and the X-Wing hybrid KEM
  * from draft-connolly-cfrg-xwing-kem-10).
  *
  * @example
@@ -98,7 +99,7 @@ export type SupportedAlgorithm = (typeof SUPPORTED_ALGORITHMS)[number];
  * import { FIPS_ALGORITHMS } from '@pqc-sdk/core';
  *
  * FIPS_ALGORITHMS.includes('ml-kem-768'); // true
- * FIPS_ALGORITHMS.includes('x-wing');    // false — draft algorithm
+ * (FIPS_ALGORITHMS as readonly string[]).includes('x-wing'); // false — draft algorithm
  * ```
  */
 export const FIPS_ALGORITHMS = [

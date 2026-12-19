@@ -78,3 +78,7 @@ intermediate-destruction wording and its stated exceptions. Primitive boolean,
 register/copy/JIT behavior and the broader SDK/module lifecycle also remain
 outside the guarantee established by the buffer probes. The scope must be stated
 explicitly rather than treating all remaining questions as a language limitation.
+
+SDK-owned copies are a separate layer from the buffer probes above: since #236 `generate`
+wipes the seed it draws, and `generateKeyPairFromSeed` does not wipe a caller's seed. Neither
+is observed by the probes.

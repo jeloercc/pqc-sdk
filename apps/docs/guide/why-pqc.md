@@ -35,7 +35,7 @@ signatures), and the [FIPS 205 matrix](/compliance/fips-205) records
 
 CNSA 2.0 requires the highest parameter sets (ML-KEM-1024, ML-DSA-87). For
 general use outside NSS, NIST endorses the parameters this SDK uses by default
-(ML-KEM-768, ML-DSA-65), the standard security/size balance.
+(X-Wing, which is built on ML-KEM-768, and ML-DSA-65), the standard security/size balance.
 
 The defaults are therefore not CNSA 2.0 choices. The opt-in `cnsa2` profile
 selects its parameter sets and refuses every other algorithm:
