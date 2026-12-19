@@ -16,11 +16,11 @@ directory, which stays the canonical copy — edit there, not here. The
 [README](https://github.com/jeloercc/pqc-sdk#fips-203204205-conformance-self-assessment)
 carries a shorter summary of the same findings.
 
-| Matrix                           | Standard                   | Requirements | Status                                               |
-| -------------------------------- | -------------------------- | ------------ | ---------------------------------------------------- |
-| [FIPS 203 (ML-KEM)](./fips-203)  | ML-KEM-768                 | 21           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                 |
-| [FIPS 204 (ML-DSA)](./fips-204)  | ML-DSA-44/65/87            | 22           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                 |
-| [FIPS 205 (SLH-DSA)](./fips-205) | SLH-DSA-SHA2-128s (opt-in) | 21           | 18 `NOT EVALUATED`; 3 `NOT APPLICABLE` (HashSLH-DSA) |
+| Matrix                           | Standard                   | Requirements | Status                                                                 |
+| -------------------------------- | -------------------------- | ------------ | ---------------------------------------------------------------------- |
+| [FIPS 203 (ML-KEM)](./fips-203)  | ML-KEM-768                 | 21           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                                   |
+| [FIPS 204 (ML-DSA)](./fips-204)  | ML-DSA-44/65/87            | 22           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                                   |
+| [FIPS 205 (SLH-DSA)](./fips-205) | SLH-DSA-SHA2-128s (opt-in) | 21           | 3 `NONCONFORMING`; 4 `INDETERMINATE`; 3 `NOT APPLICABLE` (HashSLH-DSA) |
 
 **What was found, and fixed.** Six findings were opened as `NONCONFORMING`
 across the first two matrices and closed by an actual code change: two

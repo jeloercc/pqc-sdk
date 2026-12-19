@@ -18,8 +18,8 @@ SDK implements **FIPS 203 (ML-KEM-512/768/1024)** and **FIPS 204
 (ML-DSA-44/65/87)**, plus **SLH-DSA-SHA2-128s (FIPS 205)** as an explicit opt-in:
 a hash-based signature for callers who want one that does not depend on
 ML-DSA. Defaults are unchanged (X-Wing for encryption, ML-DSA-65 recommended for
-signatures), and the SLH-DSA rows of the [FIPS 205 matrix](/compliance/fips-205)
-are not yet evaluated, so no FIPS 205 conformance is claimed.
+signatures), and the [FIPS 205 matrix](/compliance/fips-205) records
+3 `NONCONFORMING` and 4 `INDETERMINATE` rows for it, so no FIPS 205 conformance is claimed.
 
 ## The deadlines
 
@@ -35,7 +35,7 @@ are not yet evaluated, so no FIPS 205 conformance is claimed.
 
 CNSA 2.0 requires the highest parameter sets (ML-KEM-1024, ML-DSA-87). For
 general use outside NSS, NIST endorses the parameters this SDK uses by default
-(ML-KEM-768, ML-DSA-65), the standard security/size balance.
+(X-Wing, which is built on ML-KEM-768, and ML-DSA-65), the standard security/size balance.
 
 The defaults are therefore not CNSA 2.0 choices. The opt-in `cnsa2` profile
 selects its parameter sets and refuses every other algorithm:
