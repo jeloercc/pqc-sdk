@@ -665,7 +665,15 @@ What runs on which copy, for this matrix:
   copies read the same `@noble/hashes`. It would also change what the FIPS 203/204 matrices
   assess (they name `2.4.0`), so it should land with those references updated.
 
-No claim is made that the duplication is a defect in either package: it is the pinning
+**Resolved 2026-12-20.** `@pqc-sdk/core` now pins
+`@noble/ciphers`, `curves` and `hashes` at `2.5.0` exactly, and `langchain` and `mcp-server`
+require `^2.5.0`. Each package resolves to one `2.5.0` copy shared with
+`@noble/post-quantum@0.8.0`, so the vendored ML-KEM and ML-DSA, the SDK's own imports and
+the provider's SLH-DSA all read the same `@noble/hashes`. The table above records the state
+before that change. A later provider bump that pins another exact version would re-open the
+split.
+
+No claim is made that the duplication was a defect in either package: it was the pinning
 policy working as designed. It is recorded because it decides which source a reader must open
 to check a hashing claim in this document.
 

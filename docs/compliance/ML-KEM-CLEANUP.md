@@ -3,7 +3,9 @@
 Date: 2026-11-21. Baseline: core 0.12.0 at
 `e55ca5d17aa82bee1390e2aa77674dd63150b6ef`. The follow-up is recorded in the
 core 0.12.1 changelog; this baseline identifies the original assessment.
-The provider remains vendored `@noble/post-quantum` 0.7.1 with hashes 2.4.0.
+The provider remains vendored `@noble/post-quantum` 0.7.1. The assessment ran with hashes
+2.4.0; since 2026-12-20 the SDK pins hashes 2.5.0, whose fixed-output SHA3 class and
+one-shot path the observer hooks as well (#240), and `cleanup.test.ts` passes on both.
 
 The review found concrete omissions beyond JavaScript's runtime limitations:
 sampling PRF outputs were not wiped after use, late decapsulation failures skipped
