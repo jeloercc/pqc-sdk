@@ -1,5 +1,52 @@
 # @pqc-sdk/core
 
+## 0.13.0
+
+### Minor Changes
+
+- c09fc59: Add an opt-in `cnsa2` profile that allows only ML-KEM-1024 and ML-DSA-87 and
+  refuses every other algorithm with `PROFILE_VIOLATION`.
+
+  - core: `pqc.profile('cnsa2')`, plus `CNSA2_ALGORITHMS`, `assertProfile` and
+    `requireProfileAlgorithm`; new error codes `PROFILE_VIOLATION` and
+    `UNSUPPORTED_PROFILE`.
+  - cli: `--profile cnsa2` on `keygen`, `encrypt` and `decrypt`.
+  - mcp-server: `PQC_PROFILE=cnsa2`.
+  - langchain: `createPqcTools({ profile: 'cnsa2' })`.
+
+  Defaults, formats and existing vectors are unchanged, and the profile adds no
+  format byte. It restricts algorithm choice; it is not a certification or a CMVP
+  validation. See `docs/compliance/CNSA-2.0-MATRIX.md`.
+
+- aef3aed: Add the `mldsa65-ed25519` hybrid signature algorithm (RFC 10073, `id-MLDSA65-Ed25519-SHA512`):
+  ML-DSA-65 and Ed25519 sign the same message and verification requires both. Opt-in;
+  `ml-dsa-65` stays the recommended default.
+- 7a9b549: `pqc.encrypt` and `pqc.decrypt` accept optional associated data
+  (`{ aad: Uint8Array }`), authenticated with the envelope header and never stored
+  in it, to bind a ciphertext to its context. A wrong or missing `aad` fails with
+  `DECRYPTION_FAILED`; invalid input fails with the new `INVALID_AAD` code. Without
+  `aad` the output is unchanged.
+- f7830f7: Add SLH-DSA-SHA2-128s (FIPS 205) as an opt-in signature algorithm, `slh-dsa-sha2-128s`. It is a hash-based signature whose security rests on SHA-256 rather than on lattice assumptions, for callers who want a signature that does not depend on ML-DSA. Nothing changes by default: `pqc.keys.generate()` still returns an X-Wing pair, and `ml-dsa-65` remains the recommended signature algorithm. The cost is a 7856-byte signature and signing on the order of seconds in JavaScript; verification stays in milliseconds. Keys use the existing `pqcv1` token format (32-byte public key, 64-byte secret key), and signing stays hedged, drawing a fresh 16-byte `addrnd` per signature and reporting `RBG_FAILURE` if the platform RBG fails. Known-answer tests come from pinned NIST ACVP public samples. The algorithm is not listed in `FIPS_ALGORITHMS` and carries no conformance claim: `docs/compliance/FIPS-205-MATRIX.md` marks the 18 rows that bear on it as `NOT EVALUATED` (the 3 HashSLH-DSA rows stay `NOT APPLICABLE`, as only the pure variant is exposed). README, `SECURITY.md` and the documentation site now describe SLH-DSA-SHA2-128s as an opt-in instead of an unimplemented algorithm.
+
+### Patch Changes
+
+- 5673aab: Type declarations for `require()` now resolve to `index.d.cts`. TypeScript CommonJS
+  projects using `module: node16` no longer get error TS1479 when importing the package.
+- 71cea0a: Update `@noble/post-quantum` to 0.8.0 (SLH-DSA and the X-Wing combiner). `pqc.verify` still
+  returns `false` for a wrong-length signature. The vendored ML-KEM copy picks up two upstream
+  0.8.0 fixes: a prepared key throws after `clean()`, and decapsulation works from one copy of
+  the ciphertext.
+- 98e73d7: Declare the Node versions that already work: `^20.19.0 || >=22.12.0` instead of
+  `>=20`. The `@noble/*` dependencies require Node 20.19 or later and are ESM-only,
+  so the CommonJS build needs `require()` of ES modules without a flag.
+- 71432c1: Fix TSDoc examples and notes: the `keys.deserialize` example no longer throws
+  `WRONG_ALGORITHM`, the `FIPS_ALGORITHMS` example type-checks, `decrypt` lists
+  all four envelope version bytes, and `SUPPORTED_ALGORITHMS` names every family.
+  Documentation only; no behaviour change.
+- 44e4bec: Wipe the key-generation seed that `keys.generate` draws, and the UTF-8 encoding
+  that `sign` makes of a string message, once each call is done. Output, formats
+  and signatures are unchanged.
+
 ## 0.12.2
 
 ### Patch Changes
