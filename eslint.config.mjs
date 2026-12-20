@@ -20,6 +20,8 @@ export default tseslint.config(
       'packages/core/src/vendor/ml-kem/_crystals.ts',
       'packages/core/src/vendor/ml-kem/utils.ts',
       'packages/core/src/vendor/ml-dsa/ml-dsa.ts',
+      'packages/core/src/vendor/slh-dsa/slh-dsa.ts',
+      'packages/core/src/vendor/slh-dsa/utils.ts',
     ],
   },
   js.configs.recommended,

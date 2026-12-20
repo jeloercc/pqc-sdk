@@ -33,12 +33,12 @@ encryption, signatures, key serialization), the CLI, the agent packages
 (`@pqc-sdk/mcp-server`, `@pqc-sdk/langchain`), and any incorrect use we make of
 the primitives (nonces, derivation, handling of sensitive material).
 
-**The ML-KEM and ML-DSA implementations are in scope.** They are copies of
-[`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) 0.7.1
-vendored into `packages/core/src/vendor/` and **modified** with documented FIPS
-203/204 corrections (listed in each file's header and in
-`packages/core/src/vendor/ml-kem/NOTICE.md`); that copy — not the npm package —
-is what `@pqc-sdk/core` executes. Report problems in it here, even if you
+**The ML-KEM, ML-DSA and SLH-DSA implementations are in scope.** They are copies of
+[`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) (0.7.1 for
+ML-KEM and ML-DSA, 0.8.0 for SLH-DSA) vendored into `packages/core/src/vendor/` and
+**modified** with documented FIPS 203/204/205 corrections (listed in each file's header
+and in the `NOTICE.md` of `vendor/ml-kem/` and `vendor/slh-dsa/`); that copy — not the
+npm package — is what `@pqc-sdk/core` executes. Report problems in it here, even if you
 believe the defect is upstream: we check whether it lies in our modifications
 and coordinate with the upstream maintainer when it does not.
 
@@ -56,14 +56,15 @@ signature this SDK produced before depended on ML-DSA alone, while the
 transition and public reports describe a theoretical quantum algorithm against
 structured-lattice problems (no practical effect today; not assessed in this
 repository). The primitive is `slh_dsa_sha2_128s` from `@noble/post-quantum`
-0.8.0, **used unmodified** — defects in it belong upstream, while how this SDK
-wraps it (key handling, hedged `addrnd` sampling, context checks, error
-mapping) is in scope here. Costs: a 7,856-byte signature versus 3,309 bytes
+0.8.0, **vendored and modified** since 2026-12-20 to close FIPS 205 findings
+F205-03 (zeroization) and F205-06 (floating-point arithmetic in its own code) —
+so it is in scope here, together with how this SDK wraps it (key handling,
+hedged `addrnd` sampling, context checks, error mapping). Costs: a 7,856-byte signature versus 3,309 bytes
 for ML-DSA-65, and signing that takes seconds in pure JS; verification is in
 the same order of magnitude as ML-DSA-65. It is **not** in `FIPS_ALGORITHMS`:
 the rows of
 [`docs/compliance/FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md)
-that bear on it include 3 `NONCONFORMING` findings, so no FIPS 205 conformance is claimed;
+that bear on it include 2 `NONCONFORMING` findings, so no FIPS 205 conformance is claimed;
 §1.3 there records the history of the scope decision.
 **ML-DSA-65 remains the recommended signature algorithm**, and a consumer with
 a regulatory SLH-DSA requirement likely needs a CMVP-validated module rather
@@ -75,17 +76,19 @@ than a self-assessed JS library — see the threat model below for what
 So you can assess whether the SDK fits your case:
 
 - `@noble/post-quantum` has no independent audit yet. Its most recent
-  self-audit (Apr 2026) covered 0.6.1; we now pin 0.8.0, and the vendored
-  ML-KEM and ML-DSA copies are 0.7.1. Both post-date that self-audit.
+  self-audit (Apr 2026) covered 0.6.1; we now pin 0.8.0, the vendored
+  ML-KEM and ML-DSA copies are 0.7.1, and the vendored SLH-DSA copy is 0.8.0.
+  All post-date that self-audit.
 - As with any JavaScript implementation, there are no strict constant-time
   execution guarantees; local side-channel attacks are outside the threat
   model.
-- **Partial memory zeroization only.** The vendored ML-KEM and ML-DSA code
-  zeroizes its internal intermediates: upstream's own `cleanBytes` calls plus
-  our corrections — both implicit-rejection candidates in ML-KEM
-  decapsulation (F203-18) and the ML-DSA verify path (F204-10) — 39
-  `cleanBytes` call sites in `packages/core/src/vendor/` (23 in `ml-dsa.ts`,
-  15 in `ml-kem.ts`, 1 in `_crystals.ts`). To recount from the repository
+- **Partial memory zeroization only.** The vendored ML-KEM, ML-DSA and SLH-DSA
+  code zeroizes its internal intermediates: upstream's own cleanup plus our
+  corrections — both implicit-rejection candidates in ML-KEM decapsulation
+  (F203-18), the ML-DSA verify path (F204-10) and the SLH-DSA PRFmsg, Hmsg and
+  verify buffers (F205-03) — 59 `cleanBytes` call sites in
+  `packages/core/src/vendor/` (23 in `ml-dsa.ts`, 30 in `ml-kem.ts`, 1 in
+  `_crystals.ts`, 5 in `slh-dsa.ts`, which mostly wipes with `fill(0)` instead). To recount from the repository
   root (excludes the function definition and comment lines, counts every
   call even when a line has several):
 
@@ -95,8 +98,9 @@ So you can assess whether the SDK fits your case:
   ```
 
   Outside the vendored code, the SDK wipes only the per-signature randomness
-  in `sign` and the ML-DSA secret key that `mldsa65-ed25519` expands from its
-  seed. The values returned to you or held by the envelope layer — the shared secret (the
+  in `sign`, the seed `keys.generate` draws, its UTF-8 encoding of a string
+  message in `sign` and `verify`, and the ML-DSA secret key that
+  `mldsa65-ed25519` expands from its seed. The values returned to you or held by the envelope layer — the shared secret (the
   AES-256 key), decrypted plaintext, and secret-key bytes — are **not** wiped.
   JavaScript offers no reliable zeroization primitive for them — a moving
   garbage collector may relocate a `Uint8Array` and leave copies that a later

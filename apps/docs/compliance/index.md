@@ -20,7 +20,7 @@ carries a shorter summary of the same findings.
 | -------------------------------- | -------------------------- | ------------ | ---------------------------------------------------------------------- |
 | [FIPS 203 (ML-KEM)](./fips-203)  | ML-KEM-768                 | 21           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                                   |
 | [FIPS 204 (ML-DSA)](./fips-204)  | ML-DSA-44/65/87            | 22           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                                   |
-| [FIPS 205 (SLH-DSA)](./fips-205) | SLH-DSA-SHA2-128s (opt-in) | 21           | 3 `NONCONFORMING`; 4 `INDETERMINATE`; 3 `NOT APPLICABLE` (HashSLH-DSA) |
+| [FIPS 205 (SLH-DSA)](./fips-205) | SLH-DSA-SHA2-128s (opt-in) | 21           | 2 `NONCONFORMING`; 4 `INDETERMINATE`; 3 `NOT APPLICABLE` (HashSLH-DSA) |
 
 **What was found, and fixed.** Six findings were opened as `NONCONFORMING`
 across the first two matrices and closed by an actual code change: two
@@ -41,8 +41,8 @@ platform's random-bit generator — a property of whatever runs
 `crypto.getRandomValues` on the deploying platform, not visible to this
 assessment — and cannot be settled from inside a library. SLH-DSA (FIPS 205)
 is implemented for one parameter set, SLH-DSA-SHA2-128s, as an explicit
-opt-in; its matrix rows are not yet evaluated, so it carries no conformance
-claim. See the FIPS 205 matrix for the history of the scope decision.
+opt-in; its matrix rows have been evaluated and two remain `NONCONFORMING`, so
+it carries no conformance claim. See the FIPS 205 matrix for the history of the scope decision.
 
 None of the three matrices' row counts should be read as a score. Each
 matrix's own §4.1 says so explicitly: an empty `NONCONFORMING` column is not

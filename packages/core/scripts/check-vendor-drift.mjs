@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Detect-and-notify check for the vendored @noble/post-quantum copies under
- * packages/core/src/vendor/{ml-kem,ml-dsa}/.
+ * packages/core/src/vendor/{ml-kem,ml-dsa,slh-dsa}/.
  *
  * Reports two independent signals, on purpose kept separate:
  *
@@ -10,8 +10,9 @@
  *   (b) baseline-drift — the "sha256 of the pristine copy, before local
  *       edits" digest recorded in NOTICE.md / a vendored file's own header no
  *       longer matches a fresh copy of that same file at the vendored version
- *       (NOTICE.md "Version vendored"), which may trail the pin. The report
- *       names that lag, but the lag alone does not count as drift.
+ *       ("Version vendored" in the NOTICE.md that governs the file: ml-kem/
+ *       for ML-KEM and ML-DSA, slh-dsa/ for SLH-DSA), which may trail the pin.
+ *       The report names that lag, but the lag alone does not count as drift.
  *       That digest is the documented starting point every listed
  *       modification is diffed against, so a mismatch means the record of
  *       what upstream looked like — not just our copy — needs a human look.
@@ -46,16 +47,35 @@ export const PACKAGE = '@noble/post-quantum';
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CORE_DIR = join(SCRIPT_DIR, '..');
 const NOTICE_REL = 'packages/core/src/vendor/ml-kem/NOTICE.md';
+const SLH_NOTICE_REL = 'packages/core/src/vendor/slh-dsa/NOTICE.md';
 
-/** The four vendored files, and where each one's recorded pristine digest lives. */
+/**
+ * The six vendored files; where each one's recorded pristine digest lives; and the
+ * NOTICE.md that records the version it was copied from. `label` is the file's path under
+ * src/vendor/, which is unique where the bare name is not (there are two `utils.ts`).
+ */
 export function vendoredFilesFor(coreDir) {
   const kemDir = join(coreDir, 'src/vendor/ml-kem');
   const dsaDir = join(coreDir, 'src/vendor/ml-dsa');
+  const slhDir = join(coreDir, 'src/vendor/slh-dsa');
+  const kemNotice = join(kemDir, 'NOTICE.md');
+  const slhNotice = join(slhDir, 'NOTICE.md');
+  const entry = (group, dir, notice, rel, digestSource) => ({
+    rel,
+    dir,
+    notice,
+    label: `${group}/${rel}`,
+    upstream: `src/${rel}`,
+    digestSource,
+  });
   return [
-    { rel: 'ml-kem.ts', dir: kemDir, upstream: 'src/ml-kem.ts', digestSource: 'notice' },
-    { rel: '_crystals.ts', dir: kemDir, upstream: 'src/_crystals.ts', digestSource: 'notice' },
-    { rel: 'utils.ts', dir: kemDir, upstream: 'src/utils.ts', digestSource: 'notice' },
-    { rel: 'ml-dsa.ts', dir: dsaDir, upstream: 'src/ml-dsa.ts', digestSource: 'header' },
+    entry('ml-kem', kemDir, kemNotice, 'ml-kem.ts', 'notice'),
+    entry('ml-kem', kemDir, kemNotice, '_crystals.ts', 'notice'),
+    entry('ml-kem', kemDir, kemNotice, 'utils.ts', 'notice'),
+    // ML-DSA records its digest in its own header; its version is ML-KEM's NOTICE.md.
+    entry('ml-dsa', dsaDir, kemNotice, 'ml-dsa.ts', 'header'),
+    entry('slh-dsa', slhDir, slhNotice, 'slh-dsa.ts', 'notice'),
+    entry('slh-dsa', slhDir, slhNotice, 'utils.ts', 'notice'),
   ];
 }
 
@@ -113,32 +133,34 @@ export function evaluateDrift({
   fetchPristineSource = fetchPristineSourceFromNpm,
   repo = process.env.GITHUB_REPOSITORY ?? 'jeloercc/pqc-sdk',
 } = {}) {
-  const noticePath = join(coreDir, 'src/vendor/ml-kem/NOTICE.md');
   const files = vendoredFilesFor(coreDir);
 
-  const vendored = recordedVersionFromNotice(noticePath) ?? pin;
   const latest = fetchLatestVersion(PACKAGE);
   const versionDrift = latest !== pin;
 
+  // label -> version it was copied from; a NOTICE.md without the row falls back to the pin.
+  const vendored = {};
   const baselineMismatches = [];
   for (const file of files) {
+    const version = recordedVersionFromNotice(file.notice) ?? pin;
+    vendored[file.label] = version;
     const vendoredPath = join(file.dir, file.rel);
     const recorded =
       file.digestSource === 'notice'
-        ? recordedDigestFromNotice(noticePath, file.rel)
+        ? recordedDigestFromNotice(file.notice, file.rel)
         : recordedDigestFromHeader(vendoredPath);
 
     if (!recorded) {
       baselineMismatches.push({
-        file: file.rel,
+        file: file.label,
         reason: 'no recorded pristine digest found (NOTICE.md / header format may have changed)',
       });
       continue;
     }
 
-    const fresh = sha256(fetchPristineSource(vendored, file.upstream, PACKAGE));
+    const fresh = sha256(fetchPristineSource(version, file.upstream, PACKAGE));
     if (fresh !== recorded) {
-      baselineMismatches.push({ file: file.rel, recorded, fresh });
+      baselineMismatches.push({ file: file.label, recorded, fresh });
     }
   }
 
@@ -177,8 +199,13 @@ export function buildReportBody({ pin, vendored, latest, versionDrift, baselineM
     lines.push(`**(a) No newer version.** Pinned \`${pin}\` is the latest published version.`);
   }
   lines.push('');
-  if (vendored !== pin) {
-    lines.push(`Vendored sources are still at \`${vendored}\`; the pin is \`${pin}\`.`);
+  const lagging = Object.entries(vendored).filter(([, version]) => version !== pin);
+  if (lagging.length > 0) {
+    lines.push(
+      `Vendored sources behind the pin (\`${pin}\`): ` +
+        lagging.map(([label, version]) => `\`${label}\` at \`${version}\``).join(', ') +
+        '.',
+    );
     lines.push('');
   }
   if (baselineMismatches.length > 0) {
@@ -202,11 +229,11 @@ export function buildReportBody({ pin, vendored, latest, versionDrift, baselineM
   }
   lines.push('');
   lines.push(
-    'Affected vendored files: `ml-kem.ts`, `_crystals.ts`, `utils.ts` (under `packages/core/src/vendor/ml-kem/`), `ml-dsa.ts` (under `packages/core/src/vendor/ml-dsa/`).',
+    'Affected vendored files: `ml-kem.ts`, `_crystals.ts`, `utils.ts` (under `packages/core/src/vendor/ml-kem/`), `ml-dsa.ts` (under `packages/core/src/vendor/ml-dsa/`), `slh-dsa.ts`, `utils.ts` (under `packages/core/src/vendor/slh-dsa/`).',
   );
   lines.push('');
   lines.push(
-    `See [\`${NOTICE_REL}\`](https://github.com/${repo}/blob/main/${NOTICE_REL}) for the re-vendoring procedure and what each file's modifications are — this issue intentionally does not restate it.`,
+    `See [\`${NOTICE_REL}\`](https://github.com/${repo}/blob/main/${NOTICE_REL}) and [\`${SLH_NOTICE_REL}\`](https://github.com/${repo}/blob/main/${SLH_NOTICE_REL}) for the re-vendoring procedure and what each file's modifications are — this issue intentionally does not restate it.`,
   );
   lines.push('');
   lines.push(

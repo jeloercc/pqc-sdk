@@ -33,8 +33,10 @@ shasum -a 256 node_modules/@noble/post-quantum/src/{ml-kem,_crystals,utils}.ts
 ```
 
 `ml-dsa.ts` is vendored separately, into `../ml-dsa/ml-dsa.ts` (same version and license;
-provenance and modifications in that file's header). `falcon.ts`, `slh-dsa.ts`,
-`hybrid.ts`, `webcrypto.ts` and `index.ts` are **not** vendored. `@noble/hashes` and `@noble/curves` are **not** vendored either; they
+provenance and modifications in that file's header). `slh-dsa.ts` is vendored separately
+too, from **0.8.0** with its own 0.8.0 `utils.ts`, into `../slh-dsa/` (provenance in
+`../slh-dsa/NOTICE.md`). `falcon.ts`, `hybrid.ts`, `webcrypto.ts` and `index.ts` are
+**not** vendored. `@noble/hashes` and `@noble/curves` are **not** vendored either; they
 remain ordinary external dependencies.
 
 ## Why this code is vendored
@@ -69,8 +71,9 @@ seed-expansion/composition glue with no ML-KEM arithmetic in it, so it did not n
 vendoring — substituting this directory's `ml_kem768` for the npm-internal one.
 
 What `@noble/post-quantum` still provides to this package: that combiner glue for
-X-Wing, plus SLH-DSA and Falcon (neither implemented by this SDK yet). ML-DSA is vendored
-separately, under `packages/core/src/vendor/ml-dsa/`, for the same reason as ML-KEM. Only
+X-Wing, plus Falcon (not implemented by this SDK). ML-DSA is vendored separately, under
+`packages/core/src/vendor/ml-dsa/`, and SLH-DSA under `packages/core/src/vendor/slh-dsa/`
+(2026-12-20), for the same reason as ML-KEM. Only
 the ML-KEM entry points in `packages/core/src/algorithms.ts`, plus `x-wing.ts`'s
 reconstructed preset, resolve to this vendored copy.
 

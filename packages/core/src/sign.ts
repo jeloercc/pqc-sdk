@@ -40,8 +40,8 @@ function toNobleOptions(options?: SignatureOptions): { context: Uint8Array } | u
  * > their lengths specified in this standard."
  *
  * The signature half of that sentence is satisfied by `verify`'s catch. The vendored
- * ML-DSA returns `false` for a wrong-length σ, but SLH-DSA from `@noble/post-quantum`
- * 0.8.0 throws, so the catch is load-bearing: removing it would let the throw escape.
+ * ML-DSA returns `false` for a wrong-length σ, but the vendored SLH-DSA (upstream 0.8.0
+ * behaviour, kept) throws, so the catch is load-bearing: removing it would let the throw escape.
  * The public-key half was not: `requireKey` throws `INVALID_KEY` on a length mismatch, and
  * it runs before the try block, so the rejection never reached the catch.
  *
@@ -177,11 +177,16 @@ export async function verify<A extends SignatureAlgorithm>(
   // Validate the context outside the try so an oversized context throws
   // INVALID_CONTEXT (as sign does) instead of being swallowed as `false`.
   const nobleOptions = toNobleOptions(options);
+  const message = toBytes(data);
   try {
-    return Promise.resolve(
-      spec.signer.verify(signature, toBytes(data), publicKey.bytes, nobleOptions),
-    );
+    return Promise.resolve(spec.signer.verify(signature, message, publicKey.bytes, nobleOptions));
   } catch {
     return false;
+  } finally {
+    // FIPS 205 §3.1 "local copies of the inputs": as in `sign`, the SDK's own encoding of a
+    // string message is wiped; a caller's Uint8Array is left alone.
+    if (typeof data === 'string') {
+      message.fill(0);
+    }
   }
 }

@@ -1,8 +1,8 @@
-import { slh_dsa_sha2_128s } from '@noble/post-quantum/slh-dsa.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { pqc } from './index.js';
 import type { KeyPair } from './types.js';
+import { slh_dsa_sha2_128s } from './vendor/slh-dsa/slh-dsa.js';
 
 // `pqc.verify` returns `false`, never throws, for a signature of the wrong length. Since
 // @noble/post-quantum 0.8.0 the provider throws in that case instead of returning `false`,
@@ -48,7 +48,7 @@ describe.each(CASES)(
 
 describe('provider tripwire: what the SDK is shielding callers from', () => {
   it(
-    '@noble/post-quantum SLH-DSA verify throws on a wrong-length signature',
+    'the vendored SLH-DSA verify (upstream 0.8.0 behaviour) throws on a wrong-length signature',
     () => {
       const { publicKey } = slh_dsa_sha2_128s.keygen();
 
