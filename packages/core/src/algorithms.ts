@@ -1,5 +1,4 @@
 import { isBytes } from '@noble/hashes/utils.js';
-import { slh_dsa_sha2_128s } from '@noble/post-quantum/slh-dsa.js';
 
 import { mldsa65_ed25519 } from './composite.js';
 import { PqcError, truncateForError } from './errors.js';
@@ -18,12 +17,17 @@ import { PqcError, truncateForError } from './errors.js';
 // reconstructs @noble/post-quantum/hybrid.js's own `ml_kem768_x25519` preset with the
 // vendored `ml_kem768` substituted for its npm-internal one — see that file for why the
 // combiner itself (`combineKEMS`/`expandSeedXof`/`_ecdhKem`) did not need vendoring.
-// SLH-DSA (opt-in `slh-dsa-sha2-128s`) resolves against the npm package, unmodified: no
-// FIPS 205 correction has been identified that would require vendoring it. See
+// SLH-DSA (opt-in `slh-dsa-sha2-128s`) resolves to a vendored copy of the 0.8.0
+// `slh-dsa.ts` (`./vendor/slh-dsa/`), for two FIPS 205 corrections the npm package cannot
+// carry to consumers: F205-03 (it left the PRFmsg tail, the Hmsg output and verify's
+// local copies unwiped) and F205-06 (six constants computed with floating-point division).
+// It is still not in FIPS_ALGORITHMS: other FIPS 205 rows remain open. See
+// packages/core/src/vendor/slh-dsa/NOTICE.md, docs/compliance/FIPS-205-MATRIX.md §3.12, and
 // packages/core/src/vendor/ml-kem/NOTICE.md for provenance and the re-vendoring procedure,
 // and docs/compliance/FIPS-203-MATRIX.md §1.3 / FIPS-204-MATRIX.md §1.3 for why it matters.
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from './vendor/ml-dsa/ml-dsa.js';
 import { ml_kem512, ml_kem768, ml_kem1024, RbgFailureError } from './vendor/ml-kem/ml-kem.js';
+import { slh_dsa_sha2_128s } from './vendor/slh-dsa/slh-dsa.js';
 import { ml_kem768_x25519 } from './x-wing.js';
 import type { Algorithm, KemAlgorithm, KeyUse, PqcKey, SignatureAlgorithm } from './types.js';
 

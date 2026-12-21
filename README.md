@@ -359,7 +359,7 @@ narrative claim alone.
 
 - [`FIPS-203-MATRIX.md`](./docs/compliance/FIPS-203-MATRIX.md) — 21 requirements, ML-KEM-512/768/1024
 - [`FIPS-204-MATRIX.md`](./docs/compliance/FIPS-204-MATRIX.md) — 22 requirements, ML-DSA-44/65/87
-- [`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md) — 21 requirements; for the opt-in SLH-DSA-SHA2-128s, 3 `NONCONFORMING`, 4 `INDETERMINATE`, 11 conforming, 3 `NOT APPLICABLE` (HashSLH-DSA)
+- [`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md) — 21 requirements; for the opt-in SLH-DSA-SHA2-128s, 2 `NONCONFORMING`, 4 `INDETERMINATE`, 12 conforming, 3 `NOT APPLICABLE` (HashSLH-DSA)
 
 ### Six NONCONFORMING findings closed
 
@@ -406,8 +406,10 @@ const valid = await pqc.verify('firmware.bin digest', signature, signer.publicKe
   failure) and pinned NIST ACVP known-answer tests. It is **not** in
   `FIPS_ALGORITHMS`: the rows of
   [`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md) that bear on it
-  include 3 `NONCONFORMING` findings, so no FIPS 205 conformance is claimed. §1.3 there
-  records the history of the scope decision
+  include 2 `NONCONFORMING` findings, so no FIPS 205 conformance is claimed. The
+  primitive is a vendored, corrected copy of `@noble/post-quantum` 0.8.0's SLH-DSA
+  (F205-03 zeroization, F205-06 integer arithmetic). §1.3 there records the history of
+  the scope decision
 
 The other 11 FIPS 205 parameter sets are not implemented. If you need SLH-DSA
 for a regulatory mandate, you likely need a CMVP-validated module. Open an
