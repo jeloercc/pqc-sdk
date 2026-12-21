@@ -28,7 +28,9 @@ function messageRepresentative(
   message: Uint8Array,
   context: Uint8Array = new Uint8Array(0),
 ): Uint8Array {
-  // The caller (sign.ts) has already bounded the context to 255 bytes.
+  // The caller (sign.ts) has already bounded the context to 255 bytes: `sign` throws and
+  // `verify` returns false. Checked again here because |ctx| is encoded in one byte below.
+  if (context.length > 255) throw new RangeError('context must be at most 255 bytes');
   return concatBytes(PREFIX, LABEL, Uint8Array.of(context.length), context, sha512(message));
 }
 

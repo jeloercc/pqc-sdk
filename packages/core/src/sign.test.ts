@@ -92,16 +92,67 @@ describe('pqc.sign / pqc.verify', () => {
     await expect(pqc.verify('msg', signature, pair.publicKey, { context })).resolves.toBe(true);
   });
 
-  it('rejects an oversized context with INVALID_CONTEXT from both sign and verify', async () => {
+  it('rejects an oversized context with INVALID_CONTEXT from sign', async () => {
     const pair = await pqc.keys.generate({ algorithm: 'ml-dsa-65' });
     const context = new Uint8Array(256).fill(1);
 
     await expect(pqc.sign('msg', pair.secretKey, { context })).rejects.toMatchObject({
       code: 'INVALID_CONTEXT',
     });
+  });
+
+  // FIPS 205 Algorithms 24/25 step 1: "if |ctx| > 255 then return false". FIPS 204 states
+  // no verification-side bound, and a signature can never have been made over a longer
+  // context, so `false` is also the only correct answer for ML-DSA. One rule for every
+  // signature algorithm; SLH-DSA is covered in slh-dsa.test.ts, the composite in
+  // composite.test.ts.
+  it.each(['ml-dsa-44', 'ml-dsa-65', 'ml-dsa-87'] as const)(
+    'verify (%s) returns false, without throwing, for a context over 255 bytes',
+    async (algorithm) => {
+      const pair = await pqc.keys.generate({ algorithm });
+      const longest = new Uint8Array(255).fill(1);
+      const signature = await pqc.sign('msg', pair.secretKey, { context: longest });
+
+      await expect(
+        pqc.verify('msg', signature, pair.publicKey, { context: longest }),
+      ).resolves.toBe(true);
+      for (const length of [256, 257, 1024]) {
+        const context = new Uint8Array(length).fill(1);
+        await expect(pqc.verify('msg', signature, pair.publicKey, { context })).resolves.toBe(
+          false,
+        );
+      }
+    },
+  );
+
+  it('verify under the CNSA 2.0 profile returns false for a context over 255 bytes', async () => {
+    const cnsa = pqc.profile('cnsa2');
+    const pair = await cnsa.keys.generate({ algorithm: 'ml-dsa-87' });
+    const signature = await cnsa.sign('msg', pair.secretKey);
+
     await expect(
-      pqc.verify('msg', new Uint8Array(3309), pair.publicKey, { context }),
-    ).rejects.toMatchObject({ code: 'INVALID_CONTEXT' });
+      cnsa.verify('msg', signature, pair.publicKey, { context: new Uint8Array(256) }),
+    ).resolves.toBe(false);
+  });
+
+  it('treats a null context from an untyped caller as no context, in sign and verify', async () => {
+    const pair = await pqc.keys.generate({ algorithm: 'ml-dsa-65' });
+    const options = { context: null } as unknown as { context: Uint8Array };
+    const signature = await pqc.sign('msg', pair.secretKey, options);
+
+    await expect(pqc.verify('msg', signature, pair.publicKey, options)).resolves.toBe(true);
+    await expect(pqc.verify('msg', signature, pair.publicKey)).resolves.toBe(true);
+  });
+
+  it('still throws for a non-signature key even when the context is oversized', async () => {
+    const dsa = await pqc.keys.generate({ algorithm: 'ml-dsa-65' });
+    const kem = await pqc.keys.generate();
+    const signature = await pqc.sign('x', dsa.secretKey);
+
+    await expect(
+      // @ts-expect-error KEM key used for verification on purpose
+      pqc.verify('x', signature, kem.publicKey, { context: new Uint8Array(256) }),
+    ).rejects.toMatchObject({ code: 'WRONG_ALGORITHM' });
   });
 
   it('returns false (never throws) for a malformed signature of the wrong length', async () => {

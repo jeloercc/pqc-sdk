@@ -234,7 +234,7 @@ describe('mldsa65-ed25519 composite signatures', () => {
     await expect(verify(signature, withBytes(pair.publicKey, key))).resolves.toBe(false);
   });
 
-  it('accepts a 255-byte context and rejects 256 bytes', async () => {
+  it('accepts a 255-byte context; over 255, sign throws and verify returns false', async () => {
     const longest = new Uint8Array(255).fill(1);
     const tooLong = new Uint8Array(256);
     const bound = await pqc.sign(message, pair.secretKey, { context: longest });
@@ -242,7 +242,8 @@ describe('mldsa65-ed25519 composite signatures', () => {
 
     await expect(verify(bound, pair.publicKey, message, longest)).resolves.toBe(true);
     await expect(pqc.sign(message, pair.secretKey, { context: tooLong })).rejects.toEqual(invalid);
-    await expect(verify(bound, pair.publicKey, message, tooLong)).rejects.toEqual(invalid);
+    // The representative encodes |ctx| in one byte, so a longer context must never reach it.
+    await expect(verify(bound, pair.publicKey, message, tooLong)).resolves.toBe(false);
   });
 
   it('hedges the ML-DSA half and wipes the randomness it drew', async () => {

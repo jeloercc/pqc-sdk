@@ -84,15 +84,15 @@ await pqc.verify('payload', signature, pair.publicKey); // false: different cont
 
 ### The 255-byte limit
 
-A context can be at most 255 bytes. With a longer one, both `sign` and `verify`
-reject with a `PqcError` whose code is `INVALID_CONTEXT`; `verify` does **not**
-return `false`. If a verifier builds the context from request data, check the
-length first or catch the error, so that a hostile request is rejected instead of
-surfacing as an unhandled failure.
-
-The same applies to `slh-dsa-sha2-128s`. There it differs from FIPS 205
-Algorithms 24 and 25, which return `false` for an oversized context
-([matrix §3.8](/compliance/fips-205)). The SDK treats it as a caller error.
+A context can be at most 255 bytes. With a longer one, `sign` rejects with a
+`PqcError` whose code is `INVALID_CONTEXT`, and `verify` returns `false`: no
+signature can have been made over such a context. This holds for every signature
+algorithm, and it is what FIPS 205 Algorithms 24 and 25 prescribe
+([matrix §3.15](/compliance/fips-205)). Versions before 0.14.0 threw
+`INVALID_CONTEXT` from `verify` as well; if your code caught that error to treat
+it as a rejection, it now simply receives `false`. Because `verify` no longer
+reports an oversized context separately, enforce the length where the context is
+built from request data if you want to log or alert on it.
 
 The one exception follows from the order of the checks: with a public key of the
 wrong length, `verify` returns `false` before it looks at the context.

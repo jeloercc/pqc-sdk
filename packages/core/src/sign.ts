@@ -139,20 +139,19 @@ export async function sign<A extends SignatureAlgorithm>(
 
 /**
  * Verifies an ML-DSA, SLH-DSA-SHA2-128s or mldsa65-ed25519 signature. Returns `false` for
- * invalid or malformed signatures, and — per FIPS 204 §3.6.2, applied to both
- * families — for a public key of the wrong length. It never throws because of
- * a corrupted signature or a mis-sized key; it throws only when the key is not
- * a signature public key at all (wrong algorithm, wrong use, unknown
- * algorithm) or when the context string exceeds 255 bytes.
+ * invalid or malformed signatures, for a public key of the wrong length (FIPS 204
+ * §3.6.2, applied to every family), and for a context string longer than 255 bytes
+ * (FIPS 205 Algorithms 24 and 25, step 1, applied to every family). It never throws
+ * because of a corrupted signature, a mis-sized key or an oversized context; it throws
+ * only when the key is not a signature public key at all (wrong algorithm, wrong use,
+ * unknown algorithm).
  *
- * An oversized context is reported as a `PqcError` with code `INVALID_CONTEXT`,
- * not as `false`. This is deliberate, and differs from FIPS 205 Algorithms 24
- * and 25, which return `false` in that case (see
- * `docs/compliance/FIPS-205-MATRIX.md` §3.8). A public key of the wrong length
- * is checked first, so that combination returns `false`. If the context comes
- * from untrusted input, check its length or catch the error.
+ * `sign` still rejects a context over 255 bytes with `PqcError('INVALID_CONTEXT')`, so
+ * no signature can exist over one and `false` is the only correct answer here. Versions
+ * before 0.14.0 threw `INVALID_CONTEXT` from `verify` in that case too.
  *
- * @throws {PqcError} `INVALID_CONTEXT` when `options.context` exceeds 255 bytes.
+ * @throws {PqcError} `WRONG_ALGORITHM`, `WRONG_KEY_USE` or `UNSUPPORTED_ALGORITHM` when
+ * `publicKey` is not a signature public key.
  *
  * @example
  * ```ts
@@ -174,8 +173,14 @@ export async function verify<A extends SignatureAlgorithm>(
     return false;
   }
   const spec = requireKey(publicKey, 'signer', 'public', 'verify');
-  // Validate the context outside the try so an oversized context throws
-  // INVALID_CONTEXT (as sign does) instead of being swallowed as `false`.
+  // FIPS 205 Algorithms 24/25, step 1: "if |ctx| > 255 then return false". Decided here,
+  // before any signer runs, for every algorithm: the composite encodes |ctx| in one byte
+  // and must never see a longer context, and `sign` refuses one, so no signature exists.
+  // Falsy contexts (`undefined`, and `null` from untyped callers) mean "no context", as in
+  // `toNobleOptions`.
+  if (options?.context && options.context.length > MAX_CONTEXT_LENGTH) {
+    return false;
+  }
   const nobleOptions = toNobleOptions(options);
   const message = toBytes(data);
   try {

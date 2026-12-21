@@ -75,10 +75,15 @@ describe('SLH-DSA-SHA2-128s (FIPS 205, opt-in)', { timeout: SLH_DSA_TIMEOUT_MS }
     await expect(pqc.verify(message, signature, shortKey, { context })).resolves.toBe(false);
   });
 
-  it('rejects an oversized context with INVALID_CONTEXT from verify', async () => {
-    await expect(
-      pqc.verify(message, signature, pair.publicKey, { context: new Uint8Array(256) }),
-    ).rejects.toMatchObject({ code: 'INVALID_CONTEXT' });
+  // F205-14: FIPS 205 Algorithms 24/25, step 1: "if |ctx| > 255 then return false".
+  it('verify returns false, without throwing, for a context over 255 bytes', async () => {
+    for (const length of [256, 300]) {
+      await expect(
+        pqc.verify(message, signature, pair.publicKey, { context: new Uint8Array(length) }),
+      ).resolves.toBe(false);
+    }
+    // The same signature still verifies under its real context.
+    await expect(pqc.verify(message, signature, pair.publicKey, { context })).resolves.toBe(true);
   });
 
   it('rejects an oversized context with INVALID_CONTEXT from sign, before any randomness is drawn', async () => {
