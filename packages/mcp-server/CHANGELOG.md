@@ -1,5 +1,18 @@
 # @pqc-sdk/mcp-server
 
+## 0.6.1
+
+### Patch Changes
+
+- dd408aa: Update `@noble/ciphers`, `@noble/curves` and `@noble/hashes` to 2.5.0 (exact in
+  core, `^2.5.0` in langchain and mcp-server). They are now the same copies that
+  `@noble/post-quantum` 0.8.0 pins, so a consumer's tree carries one version of
+  each instead of two.
+- Updated dependencies [dd408aa]
+- Updated dependencies [2842701]
+- Updated dependencies [7a746cc]
+  - @pqc-sdk/core@0.14.0
+
 ## 0.6.0
 
 ### Minor Changes
