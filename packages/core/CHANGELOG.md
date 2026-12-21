@@ -1,5 +1,19 @@
 # @pqc-sdk/core
 
+## 0.14.0
+
+### Minor Changes
+
+- 7a746cc: `pqc.verify` now returns `false` for a context string longer than 255 bytes, for every signature algorithm (ML-DSA, SLH-DSA-SHA2-128s, `mldsa65-ed25519` and the CNSA 2.0 profile), as FIPS 205 Algorithms 24 and 25 prescribe. It used to throw `PqcError('INVALID_CONTEXT')`. `pqc.sign` still throws `INVALID_CONTEXT` for such a context, so no valid signature over one can exist. Code that caught the error from `verify` to treat it as a rejection now receives `false` instead; a key that is not a signature public key still throws. `SECURITY.md` now states that the SDK does not check private-key possession (FIPS 205 F205-05).
+
+### Patch Changes
+
+- dd408aa: Update `@noble/ciphers`, `@noble/curves` and `@noble/hashes` to 2.5.0 (exact in
+  core, `^2.5.0` in langchain and mcp-server). They are now the same copies that
+  `@noble/post-quantum` 0.8.0 pins, so a consumer's tree carries one version of
+  each instead of two.
+- 2842701: SLH-DSA-SHA2-128s now runs on a vendored copy of `@noble/post-quantum` 0.8.0's `slh-dsa.ts`, with two FIPS 205 corrections. Zeroization (F205-03): the PRFmsg output tail, the Hmsg output with its inner digest and MGF1 seed, and verification's copy of the message and its buffers are now wiped. Integer arithmetic (F205-06): the six sites that used floating-point division are now integer-only. `pqc.verify` also wipes its UTF-8 encoding of a string message, as `pqc.sign` already did. Keys, signatures and verification results are unchanged; the NIST ACVP vectors pass on the vendored copy. SLH-DSA is still not in `FIPS_ALGORITHMS`.
+
 ## 0.13.0
 
 ### Minor Changes
