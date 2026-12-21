@@ -19,7 +19,7 @@ SDK implements **FIPS 203 (ML-KEM-512/768/1024)** and **FIPS 204
 a hash-based signature for callers who want one that does not depend on
 ML-DSA. Defaults are unchanged (X-Wing for encryption, ML-DSA-65 recommended for
 signatures), and the [FIPS 205 matrix](/compliance/fips-205) records
-2 `NONCONFORMING` and 4 `INDETERMINATE` rows for it, so no FIPS 205 conformance is claimed.
+1 `NONCONFORMING` and 4 `INDETERMINATE` rows for it, so no FIPS 205 conformance is claimed.
 
 ## The deadlines
 
