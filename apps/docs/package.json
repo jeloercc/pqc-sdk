@@ -15,15 +15,15 @@
     "@pqc-sdk/core": "workspace:*"
   },
   "devDependencies": {
-    "@shikijs/vitepress-twoslash": "^4.6.0",
-    "@types/node": "^26.6.11",
-    "shiki": "^4.6.0",
+    "@shikijs/vitepress-twoslash": "^4.6.1",
+    "@types/node": "^26.6.12",
+    "shiki": "^4.6.1",
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "^4.14.1",
     "typedoc-vitepress-theme": "^1.1.4",
     "typescript": "^6.0.3",
     "vitepress": "^1.6.4",
-    "vue": "^3.5.46"
+    "vue": "^3.5.47"
   },
   "engines": {
     "node": ">=20.19.0"

@@ -64,7 +64,7 @@ describe('pqc.encrypt / pqc.decrypt', () => {
 
     await expect(
       // Hand-built / truncated-in-memory key reaching the operation entry point.
-      pqc.encrypt('x', malformed as never),
+      pqc.encrypt('x', malformed),
     ).rejects.toMatchObject({ code: 'INVALID_KEY' });
   });
 
