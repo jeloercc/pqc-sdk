@@ -104,7 +104,7 @@ So you can assess whether the SDK fits your case:
   the SDK can fully close.
 
 - **X-Wing reports an RNG failure during X25519 scalar blinding with the
-  wrong error.** `@noble/curves` (2.3.0 and later; we pin 2.4.0) blinds every
+  wrong error.** `@noble/curves` (2.3.0 and later; we pin 2.5.0) blinds every
   X25519 base-point multiplication with 16 fresh random bytes. If the
   platform RNG fails at that draw, X-Wing `pqc.keys.generate` throws the
   host's raw error, `pqc.encrypt` / `pqc.encryptStream` report
