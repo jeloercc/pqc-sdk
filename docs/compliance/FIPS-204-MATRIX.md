@@ -3,8 +3,9 @@
 **Object of assessment:** `@pqc-sdk/core` @ `0.8.3`, commit `3d76be9`, branch `main`
 **Normative document:** FIPS 204, _Module-Lattice-Based Digital Signature Standard_
 (NIST, 13 August 2024)
-**Primitive provider:** `@noble/post-quantum@0.7.1` (exact pin), ML-DSA resolves to the npm
-package — **not** vendored, unlike ML-KEM (see §1.3)
+**Primitive provider:** `@noble/post-quantum@0.8.0` (exact npm pin since 2026-12-10). ML-DSA
+resolves to the copy vendored from `0.7.1` into `packages/core/src/vendor/ml-dsa/`, not to the
+npm package (see §1.3)
 **Assessment dates:** 2026-09-08 (registry pass — Phase 1, Stage 2); 2026-09-08
 (conformity pass — Phase 2); 2026-09-08 (corrective pass — F204-08); 2026-09-09
 (corrective pass — F204-01, F204-04 — see §4.4)
@@ -58,15 +59,15 @@ Class M treatment used in the FIPS 203 matrix.
 
 Identical to `FIPS-203-MATRIX.md` §1.2, with one state made explicit:
 
-| Status                     | Meaning                                                                                                                         |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **CONFORMING**             | Requirement is applicable, satisfied, and supported by objective evidence in this repository.                                   |
-| **CONFORMING (delegated)** | Requirement is satisfied by the pinned provider, verified by source inspection, but not guarded by any test in this repository. |
-| **PARTIALLY CONFORMING**   | Satisfied for part of the declared scope only.                                                                                  |
-| **NONCONFORMING**          | Applicable requirement demonstrably not satisfied.                                                                              |
-| **INDETERMINATE**          | Applicability or satisfaction cannot be settled from the evidence available in this pass.                                       |
-| **NOT EVALUATED**          | Applicable, but no determination has been attempted yet.                                                                        |
-| **NOT APPLICABLE**         | Requirement addresses a construct this SDK does not implement or expose.                                                        |
+| Status                     | Meaning                                                                                                                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **CONFORMING**             | Requirement is applicable, satisfied, and supported by objective evidence in this repository.                                                                                      |
+| **CONFORMING (delegated)** | Requirement is satisfied by the pinned provider, or by provider code vendored into this repository, verified by source inspection, but not guarded by any test in this repository. |
+| **PARTIALLY CONFORMING**   | Satisfied for part of the declared scope only.                                                                                                                                     |
+| **NONCONFORMING**          | Applicable requirement demonstrably not satisfied.                                                                                                                                 |
+| **INDETERMINATE**          | Applicability or satisfaction cannot be settled from the evidence available in this pass.                                                                                          |
+| **NOT EVALUATED**          | Applicable, but no determination has been attempted yet.                                                                                                                           |
+| **NOT APPLICABLE**         | Requirement addresses a construct this SDK does not implement or expose.                                                                                                           |
 
 `NOT EVALUATED` is distinct from `INDETERMINATE`: the former means nobody has looked, the
 latter means someone looked and the evidence could not settle it. No row in this document
@@ -85,25 +86,34 @@ is part of the status and must be reproduced wherever the status is cited.
 
 `@pqc-sdk/core` does not implement lattice arithmetic itself. It is a wrapper: key lifecycle,
 algorithm registry, context-string validation, and error mapping. The arithmetic requirements
-of FIPS 204 §6–§7 are discharged — or not — by the primitive. Rows are labelled **SDK** or
-**Provider** in the _SDK Component_ column.
+of FIPS 204 §6–§7 are discharged — or not — by the primitive. Rows are labelled **SDK**,
+**Vendored** or **Provider** in the _SDK Component_ column.
 
-**ML-DSA is Provider-scope in a way ML-KEM no longer is, and this governs two rows in this
-pass.** `algorithms.ts:2` imports `ml_dsa65` from `@noble/post-quantum/ml-dsa.js`. The
-published `dist` keeps that as an external runtime import, so consumers execute their own
-registry-resolved copy and no patch, `overrides` entry, or `pnpm patchedDependencies` entry
-in this repository can reach it. The ML-KEM surface was vendored into
-`packages/core/src/vendor/ml-kem/` precisely to escape that constraint; **the ML-DSA surface
-was not**.
+The distinction between the last two is what makes several rows closable at all. The published
+`dist` imports `@noble/post-quantum` as an **external runtime import** rather than inlining it,
+so consumers execute their own registry-resolved copy. No patch, `overrides` entry, or
+`pnpm patchedDependencies` entry in this repository can reach that copy, so a
+**Provider**-scope finding is not closable from here.
 
-F204-10 and F204-13 are therefore recorded as **NONCONFORMING (provider-scope, not closable
-from this repository)**. That qualifier is load-bearing in both directions: the requirement
-is demonstrably not satisfied, _and_ no change to `packages/core/src` can satisfy it absent a
-decision to vendor `ml-dsa.ts` — a decision outside this assessment's scope. Neither row is a
-defect in code this repository authored.
+**Vendored** rows are different. Since 2026-09-08 the ML-DSA surface of
+`@noble/post-quantum@0.7.1` (`ml-dsa.ts`) has been copied into `packages/core/src/vendor/ml-dsa/`
+under its MIT license, and `algorithms.ts:28` resolves ML-DSA-44, ML-DSA-65 and ML-DSA-87 to
+that copy. It imports the shared `_crystals.ts` and `utils.ts` already vendored in `../ml-kem/`
+rather than duplicating them. Because `src/` is bundled into `dist` by tsup, a correction made
+there ships to consumers. The npm dependency is pinned at `0.8.0`; the vendored sources stay at
+`0.7.1` until they are re-vendored. Provenance, the digest of the pristine copy and the list of
+local modifications are in the header of `vendor/ml-dsa/ml-dsa.ts`; the license text and the
+maintenance procedure are in `packages/core/src/vendor/ml-kem/NOTICE.md`. There is no separate
+`NOTICE.md` in `vendor/ml-dsa/`.
 
-F204-08 was the opposite case and must not be confused with them: **SDK-scope**, located in
-`sign.ts`, and closable here — as it now has been (§3.4).
+F204-10 and F204-13 were first recorded on 2026-09-08 against the npm package, while ML-DSA was
+still Provider-scope. Vendoring is what made them closable, and both closed the same day (§3.5,
+§3.6). The SHAKE functions come from `@noble/hashes`, which the vendored code imports and
+`@pqc-sdk/core` pins (F204-21). SLH-DSA is vendored separately since #244 and has its own matrix,
+`FIPS-205-MATRIX.md`.
+
+F204-08 is **SDK-scope**: the defect was in `sign.ts`, which this repository authors, and it
+was closable here independently of vendoring (§3.4).
 
 ### 1.4 Structural differences from FIPS 203
 
@@ -121,30 +131,30 @@ F204-08 was the opposite case and must not be confused with them: **SDK-scope**,
 
 ## 2. Compliance matrix
 
-| Req ID      | FIPS 204 Quote                                                                                                                                                                                                 | Section                   | Normative Force      | Applicability                                                                   | SDK Component                                                                                              | Evidence Required                                                                                                                                                                                                                                 | Current Status                                                         |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | -------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| **F204-01** | "Three ML-DSA parameter sets are included in Table 1." + "ML-DSA-44 is claimed to be in security strength category 2, ML-DSA-65 is claimed to be in category 3, and ML-DSA-87 is claimed to be in category 5"  | §4, Tables 1–2            | Definitional         | Project scope declares all three; FIPS mandates none                            | `types.ts:10`, `algorithms.ts:104-129`                                                                     | Registry entry, exported type member, Table 2 byte lengths, ACVP round-trip per set                                                                                                                                                               | **CONFORMING** — all 3 sets exposed and evidenced; see §3.1            |
-| **F204-02** | "The seed 𝜉 shall be a fresh (i.e., not previously used) random value generated using an approved RBG, as prescribed in SP 800-90A, SP 800-90B, and SP 800-90C"                                                | §3.6.1                    | SHALL                | Applicable to the deployed module; source is the host runtime                   | `keys.ts:94` (`sampleRandomness(spec.seedLength)`)                                                         | Freshness per invocation **and** an RBG validated under SP 800-90A/B/C inside a module boundary                                                                                                                                                   | **INDETERMINATE** — freshness met, approval not determinable; see §3.2 |
-| **F204-03** | "the RBG used shall have a security strength of at least 192 bits for ML-DSA-65 and 256 bits for ML-DSA-87"                                                                                                    | §3.6.1                    | SHALL                | Both clauses applicable — ML-DSA-65 and ML-DSA-87 are both registered           | Host RBG — outside repository control                                                                      | Documented security-strength claim for the host entropy source on each supported runtime                                                                                                                                                          | **INDETERMINATE** — see §3.2                                           |
-| **F204-04** | "For ML-DSA-44, the RBG should have a security strength of at least 192 bits and shall have a security strength of at least 128 bits."                                                                         | §3.6.1                    | SHOULD + SHALL       | Applicable — ML-DSA-44 is now registered                                        | Host RBG — outside repository control                                                                      | Documented security-strength claim for the host entropy source on each supported runtime                                                                                                                                                          | **INDETERMINATE** — activated 2026-09-09; see §3.1                     |
-| **F204-05** | "While this value should ideally be generated by an approved RBG, other methods for generating fresh random values may be used."                                                                               | §3.6.1                    | SHOULD + MAY         | Applicable — the SDK signs in hedged mode only                                  | `sign.ts:127`; provider `sign` → `randomBytes(signRandBytes)` (`ml-dsa.js:453`)                            | `rnd` freshly generated per signature; approval is a recommendation, and `may` permits other fresh sources                                                                                                                                        | **CONFORMING** — the `may` clause is met; see §3.2                     |
-| **F204-06** | "2: if 𝜉 = NULL then / 3: return ⊥ ▷ return an error indication if random bit generation failed"                                                                                                               | §5.1, Alg. 1              | Definitional         | Applicable                                                                      | `keys.ts` (`generate`, wraps `sampleRandomness`, maps `RbgFailureError` → `PqcError('RBG_FAILURE')`)       | RBG failure during key generation surfaces as `PqcError('RBG_FAILURE')` — `rbg-attribution.test.ts` (F204-06/07 suite)                                                                                                                            | **CONFORMING** — closed 2026-09-09 (corrective pass 2), see §3.3       |
-| **F204-07** | "6: if 𝑟𝑛𝑑 = NULL then / 7: return ⊥ ▷ return an error indication if random bit generation failed"                                                                                                             | §5.2, Alg. 2 (and Alg. 4) | Definitional         | Applicable for Alg. 2; Alg. 4 not exposed                                       | `sign.ts` (`sign`, draws `rnd` via `sampleRandomness`, maps `RbgFailureError` → `PqcError('RBG_FAILURE')`) | RBG failure during signing surfaces as `PqcError('RBG_FAILURE')` — `rbg-attribution.test.ts` (F204-06/07 suite)                                                                                                                                   | **CONFORMING** — closed 2026-09-09 (corrective pass 2), see §3.3       |
-| **F204-08** | "If an implementation of ML-DSA can accept inputs for 𝜎 or 𝑝𝑘 of any other length, it shall return false whenever the lengths of either of these inputs differ from their lengths specified in this standard." | §3.6.2                    | SHALL                | Applicable — `verify` accepts caller-supplied σ and pk                          | `sign.ts` (`hasWrongVerificationKeyLength`, called from `verify`)                                          | Wrong-length σ **and** wrong-length pk each cause `verify` to **return `false`** — not to throw                                                                                                                                                   | **CONFORMING** — closed 2026-09-08; see §3.4                           |
-| **F204-09** | "implementations of ML-DSA shall ensure that any potentially sensitive intermediate data is destroyed as soon as it is no longer needed."                                                                      | §3.6.3                    | SHALL                | Applicable                                                                      | Provider `keygen` / `sign` internals (14 `cleanBytes` sites, `ml-dsa.js`)                                  | Zeroization of expanded private-key polynomials, `rnd`, and signing scratch state. `provider-tripwires.test.ts` adds adjacent regression evidence (fresh keygens, fresh hedged signatures, non-aliasing outputs) but does not observe zeroization | **CONFORMING (delegated)** — see §3.5                                  |
-| **F204-10** | "The data used internally by verification algorithms is similarly sensitive for some applications… Intermediate values of the verification algorithm may reveal information about its inputs"                  | §3.6.3                    | SHALL (per F204-09)  | Applicable — no FIPS 203 equivalent                                             | `vendor/ml-dsa/ml-dsa.ts` (`internal.verify`, try/finally)                                                 | Zeroization on the verification path too, not only keygen/signing                                                                                                                                                                                 | **CONFORMING** — closed 2026-09-08; see §3.5                           |
-| **F204-11** | "As the seed can be used to compute the private key, it is sensitive data and shall be treated with the same safeguards as a private key."                                                                     | §3.6.3, case 1            | SHALL                | Applicable — `generateKeyPairFromSeed` takes a seed                             | `keys.ts:116`, absent from `index.ts:22-34` and from the `"."`-only export map                             | The seed is not exposed to consumers, and is handled with private-key safeguards wherever retained                                                                                                                                                | **CONFORMING** — see §3.5                                              |
-| **F204-12** | "the matrix 𝐀̂ is data that is easily computed from the public key and does not require any special protections."                                                                                               | §3.6.3, case 2            | Permissive           | **Not applicable** — grants a permission, imposes no duty                       | Provider internals                                                                                         | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.5                                          |
-| **F204-13** | "Implementations of ML-DSA shall not use floating-point arithmetic, as rounding errors in floating point operations may lead to incorrect results in some cases."                                              | §3.6.4                    | SHALL                | Applicable                                                                      | `vendor/ml-dsa/ml-dsa.ts` (`decompose`, `Power2Round`, `HINT_M`, `GAMMA2_1/2`)                             | Integer-only implementation of Algorithms 35–38                                                                                                                                                                                                   | **CONFORMING** — closed 2026-09-08; see §3.6                           |
-| **F204-14** | "the lack of randomness in the deterministic variant makes the risk of side-channel attacks (particularly fault attacks) more difficult to mitigate. Therefore, this variant should not be used…"              | §3.4                      | SHOULD NOT           | **Not applicable** — deterministic variant is unreachable                       | `sign.ts:21-32` (`toNobleOptions` rebuilds the options object)                                             | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.7                                          |
-| **F204-15** | "Only implementing the hedged variant (i.e., without the deterministic variant) is sufficient to guarantee interoperability."                                                                                  | §3.4                      | Permissive           | Applicable                                                                      | `sign.ts:95-138` (`sign`)                                                                                  | Hedged-only exposure is a complete implementation; ACVP sigVer vectors verify externally produced signatures                                                                                                                                      | **CONFORMING** — see §3.7                                              |
-| **F204-16** | "1: if \|𝑐𝑡𝑥\| > 255 then / 2: return ⊥ ▷ return an error indication if the context string is too long"                                                                                                        | §5.2, Alg. 2              | Definitional         | Applicable — the SDK exposes an optional context                                | `sign.ts:13` (`MAX_CONTEXT_LENGTH`), `sign.ts:25-30`, `sign.ts:179`                                        | Contexts over 255 bytes refused on **both** sign and verify, with a documented `PqcError`                                                                                                                                                         | **CONFORMING** — see §3.8                                              |
-| **F204-17** | "If the default 'hedged' variant of is used, the 32-byte random value 𝑟𝑛𝑑 shall be generated by the cryptographic module that generates the signature"                                                         | §5.4                      | SHALL                | **Not applicable** — SDK does not expose HashML-DSA                             | Provider `prehash()` (`ml-dsa.js:666`) — unreferenced by this SDK                                          | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.9                                          |
-| **F204-18** | "the hash or XOF of the content to be signed must be computed within a FIPS 140-validated cryptographic module"                                                                                                | §5.4                      | MUST (undefined)     | **Not applicable** — SDK does not expose HashML-DSA                             | Provider `prehash()` — unreferenced by this SDK                                                            | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.9                                          |
-| **F204-19** | "the digest that is signed needs to be generated using an approved hash function or XOF … that provides at least 𝜆 bits of classical security strength against both collision and second preimage attacks"     | §5.4                      | Undefined ("needs")  | **Not applicable** — SDK does not expose HashML-DSA                             | Provider `prehash(hash)` — unreferenced by this SDK                                                        | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.9                                          |
-| **F204-20** | "While a single key pair may be used for both ML-DSA and HashML-DSA signatures, it is recommended that each key pair only be used for one version or the other."                                               | §5.4                      | MAY + Recommendation | **Not applicable** — SDK does not expose HashML-DSA                             | `keys.ts:72` (`generate`)                                                                                  | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.9                                          |
-| **F204-21** | "This standard makes use of the functions SHAKE256 and SHAKE128, as defined in FIPS 202" + "This standard will always call these functions with an output length of a multiple of eight bits"                  | §3.7                      | Definitional         | Applicable                                                                      | Provider `ml-dsa.js` → `@noble/hashes/sha3.js` (`shake256`, `shake128`)                                    | `provider-tripwires.test.ts`: SHAKE256/SHAKE128 cross-checked against NIST FIPS 202 known-answer vectors (empty-string inputs, 32-byte output)                                                                                                    | **CONFORMING** — closed 2026-09-09 (corrective pass 2), see §3.10      |
-| **F204-22** | "When a public-key certificate is not available, users of digital signatures should determine whether a public key needs to be bound to an identity."                                                          | §3.5                      | SHOULD               | **Not applicable** — addressed to users; the SDK implements no identity binding | No PKI, certificate or identity surface in `packages/core/src`                                             | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.10                                         |
+| Req ID      | FIPS 204 Quote                                                                                                                                                                                                 | Section                   | Normative Force      | Applicability                                                                   | SDK Component                                                                                                          | Evidence Required                                                                                                                                                                                                                                 | Current Status                                                         |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | -------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **F204-01** | "Three ML-DSA parameter sets are included in Table 1." + "ML-DSA-44 is claimed to be in security strength category 2, ML-DSA-65 is claimed to be in category 3, and ML-DSA-87 is claimed to be in category 5"  | §4, Tables 1–2            | Definitional         | Project scope declares all three; FIPS mandates none                            | `types.ts:25-26`, `algorithms.ts:149-175`                                                                              | Registry entry, exported type member, Table 2 byte lengths, ACVP round-trip per set                                                                                                                                                               | **CONFORMING** — all 3 sets exposed and evidenced; see §3.1            |
+| **F204-02** | "The seed 𝜉 shall be a fresh (i.e., not previously used) random value generated using an approved RBG, as prescribed in SP 800-90A, SP 800-90B, and SP 800-90C"                                                | §3.6.1                    | SHALL                | Applicable to the deployed module; source is the host runtime                   | `keys.ts:94` (`sampleRandomness(spec.seedLength)`)                                                                     | Freshness per invocation **and** an RBG validated under SP 800-90A/B/C inside a module boundary                                                                                                                                                   | **INDETERMINATE** — freshness met, approval not determinable; see §3.2 |
+| **F204-03** | "the RBG used shall have a security strength of at least 192 bits for ML-DSA-65 and 256 bits for ML-DSA-87"                                                                                                    | §3.6.1                    | SHALL                | Both clauses applicable — ML-DSA-65 and ML-DSA-87 are both registered           | Host RBG — outside repository control                                                                                  | Documented security-strength claim for the host entropy source on each supported runtime                                                                                                                                                          | **INDETERMINATE** — see §3.2                                           |
+| **F204-04** | "For ML-DSA-44, the RBG should have a security strength of at least 192 bits and shall have a security strength of at least 128 bits."                                                                         | §3.6.1                    | SHOULD + SHALL       | Applicable — ML-DSA-44 is now registered                                        | Host RBG — outside repository control                                                                                  | Documented security-strength claim for the host entropy source on each supported runtime                                                                                                                                                          | **INDETERMINATE** — activated 2026-09-09; see §3.1                     |
+| **F204-05** | "While this value should ideally be generated by an approved RBG, other methods for generating fresh random values may be used."                                                                               | §3.6.1                    | SHOULD + MAY         | Applicable — the SDK signs in hedged mode only                                  | `sign.ts:114` (`rnd` from `sampleRandomness`), passed as `extraEntropy` at `sign.ts:127`                               | `rnd` freshly generated per signature; approval is a recommendation, and `may` permits other fresh sources                                                                                                                                        | **CONFORMING** — the `may` clause is met; see §3.2                     |
+| **F204-06** | "2: if 𝜉 = NULL then / 3: return ⊥ ▷ return an error indication if random bit generation failed"                                                                                                               | §5.1, Alg. 1              | Definitional         | Applicable                                                                      | `keys.ts` (`generate`, wraps `sampleRandomness`, maps `RbgFailureError` → `PqcError('RBG_FAILURE')`)                   | RBG failure during key generation surfaces as `PqcError('RBG_FAILURE')` — `rbg-attribution.test.ts` (F204-06/07 suite)                                                                                                                            | **CONFORMING** — closed 2026-09-09 (corrective pass 2), see §3.3       |
+| **F204-07** | "6: if 𝑟𝑛𝑑 = NULL then / 7: return ⊥ ▷ return an error indication if random bit generation failed"                                                                                                             | §5.2, Alg. 2 (and Alg. 4) | Definitional         | Applicable for Alg. 2; Alg. 4 not exposed                                       | `sign.ts` (`sign`, draws `rnd` via `sampleRandomness`, maps `RbgFailureError` → `PqcError('RBG_FAILURE')`)             | RBG failure during signing surfaces as `PqcError('RBG_FAILURE')` — `rbg-attribution.test.ts` (F204-06/07 suite)                                                                                                                                   | **CONFORMING** — closed 2026-09-09 (corrective pass 2), see §3.3       |
+| **F204-08** | "If an implementation of ML-DSA can accept inputs for 𝜎 or 𝑝𝑘 of any other length, it shall return false whenever the lengths of either of these inputs differ from their lengths specified in this standard." | §3.6.2                    | SHALL                | Applicable — `verify` accepts caller-supplied σ and pk                          | `sign.ts` (`hasWrongVerificationKeyLength`, called from `verify`)                                                      | Wrong-length σ **and** wrong-length pk each cause `verify` to **return `false`** — not to throw                                                                                                                                                   | **CONFORMING** — closed 2026-09-08; see §3.4                           |
+| **F204-09** | "implementations of ML-DSA shall ensure that any potentially sensitive intermediate data is destroyed as soon as it is no longer needed."                                                                      | §3.6.3                    | SHALL                | Applicable                                                                      | Vendored `keygen` / `sign` internals (14 `cleanBytes` sites, `vendor/ml-dsa/ml-dsa.ts`)                                | Zeroization of expanded private-key polynomials, `rnd`, and signing scratch state. `provider-tripwires.test.ts` adds adjacent regression evidence (fresh keygens, fresh hedged signatures, non-aliasing outputs) but does not observe zeroization | **CONFORMING (delegated)** — see §3.5                                  |
+| **F204-10** | "The data used internally by verification algorithms is similarly sensitive for some applications… Intermediate values of the verification algorithm may reveal information about its inputs"                  | §3.6.3                    | SHALL (per F204-09)  | Applicable — no FIPS 203 equivalent                                             | `vendor/ml-dsa/ml-dsa.ts` (`internal.verify`, try/finally)                                                             | Zeroization on the verification path too, not only keygen/signing                                                                                                                                                                                 | **CONFORMING** — closed 2026-09-08; see §3.5                           |
+| **F204-11** | "As the seed can be used to compute the private key, it is sensitive data and shall be treated with the same safeguards as a private key."                                                                     | §3.6.3, case 1            | SHALL                | Applicable — `generateKeyPairFromSeed` takes a seed                             | `keys.ts:116`, absent from `index.ts:25-38` and from the `"."`-only export map                                         | The seed is not exposed to consumers, and is handled with private-key safeguards wherever retained                                                                                                                                                | **CONFORMING** — see §3.5                                              |
+| **F204-12** | "the matrix 𝐀̂ is data that is easily computed from the public key and does not require any special protections."                                                                                               | §3.6.3, case 2            | Permissive           | **Not applicable** — grants a permission, imposes no duty                       | Provider internals                                                                                                     | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.5                                          |
+| **F204-13** | "Implementations of ML-DSA shall not use floating-point arithmetic, as rounding errors in floating point operations may lead to incorrect results in some cases."                                              | §3.6.4                    | SHALL                | Applicable                                                                      | `vendor/ml-dsa/ml-dsa.ts` (`decompose`, `Power2Round`, `HINT_M`, `GAMMA2_1/2`)                                         | Integer-only implementation of Algorithms 35–38                                                                                                                                                                                                   | **CONFORMING** — closed 2026-09-08; see §3.6                           |
+| **F204-14** | "the lack of randomness in the deterministic variant makes the risk of side-channel attacks (particularly fault attacks) more difficult to mitigate. Therefore, this variant should not be used…"              | §3.4                      | SHOULD NOT           | **Not applicable** — deterministic variant is unreachable                       | `sign.ts:21-32` (`toNobleOptions` rebuilds the options object)                                                         | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.7                                          |
+| **F204-15** | "Only implementing the hedged variant (i.e., without the deterministic variant) is sufficient to guarantee interoperability."                                                                                  | §3.4                      | Permissive           | Applicable                                                                      | `sign.ts:95-138` (`sign`)                                                                                              | Hedged-only exposure is a complete implementation; ACVP sigVer vectors verify externally produced signatures                                                                                                                                      | **CONFORMING** — see §3.7                                              |
+| **F204-16** | "1: if \|𝑐𝑡𝑥\| > 255 then / 2: return ⊥ ▷ return an error indication if the context string is too long"                                                                                                        | §5.2, Alg. 2              | Definitional         | Applicable — the SDK exposes an optional context                                | `sign.ts:13` (`MAX_CONTEXT_LENGTH`), `sign.ts:25-30`, `sign.ts:181`                                                    | Contexts over 255 bytes refused when signing, with `PqcError('INVALID_CONTEXT')` (`sign.ts:25-30`); since 0.14.0 `verify` returns `false` for them (`sign.ts:181`)                                                                                | **CONFORMING** — see §3.8                                              |
+| **F204-17** | "If the default 'hedged' variant of is used, the 32-byte random value 𝑟𝑛𝑑 shall be generated by the cryptographic module that generates the signature"                                                         | §5.4                      | SHALL                | **Not applicable** — SDK does not expose HashML-DSA                             | Vendored `prehash()` (`vendor/ml-dsa/ml-dsa.ts:913`) — unreferenced by this SDK                                        | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.9                                          |
+| **F204-18** | "the hash or XOF of the content to be signed must be computed within a FIPS 140-validated cryptographic module"                                                                                                | §5.4                      | MUST (undefined)     | **Not applicable** — SDK does not expose HashML-DSA                             | Vendored `prehash()` — unreferenced by this SDK                                                                        | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.9                                          |
+| **F204-19** | "the digest that is signed needs to be generated using an approved hash function or XOF … that provides at least 𝜆 bits of classical security strength against both collision and second preimage attacks"     | §5.4                      | Undefined ("needs")  | **Not applicable** — SDK does not expose HashML-DSA                             | Vendored `prehash(hash)` — unreferenced by this SDK                                                                    | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.9                                          |
+| **F204-20** | "While a single key pair may be used for both ML-DSA and HashML-DSA signatures, it is recommended that each key pair only be used for one version or the other."                                               | §5.4                      | MAY + Recommendation | **Not applicable** — SDK does not expose HashML-DSA                             | `keys.ts:72` (`generate`)                                                                                              | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.9                                          |
+| **F204-21** | "This standard makes use of the functions SHAKE256 and SHAKE128, as defined in FIPS 202" + "This standard will always call these functions with an output length of a multiple of eight bits"                  | §3.7                      | Definitional         | Applicable                                                                      | `vendor/ml-dsa/ml-dsa.ts` (`shake256`) and `vendor/ml-kem/_crystals.ts` (`shake128`) → `@noble/hashes@2.5.0` `sha3.js` | `provider-tripwires.test.ts`: SHAKE256/SHAKE128 cross-checked against NIST FIPS 202 known-answer vectors (empty-string inputs, 32-byte output)                                                                                                    | **CONFORMING** — closed 2026-09-09 (corrective pass 2), see §3.10      |
+| **F204-22** | "When a public-key certificate is not available, users of digital signatures should determine whether a public key needs to be bound to an identity."                                                          | §3.5                      | SHOULD               | **Not applicable** — addressed to users; the SDK implements no identity binding | No PKI, certificate or identity surface in `packages/core/src`                                                         | —                                                                                                                                                                                                                                                 | **NOT APPLICABLE** — see §3.10                                         |
 
 ---
 
@@ -164,13 +174,13 @@ it regardless of which parameter set built it. `types.ts` widens
 `SignatureAlgorithm` from the closed single-member union `'ml-dsa-65'` to
 `'ml-dsa-44' | 'ml-dsa-65' | 'ml-dsa-87'`.
 
-| Parameter set | Exported by the provider     | Registered in the SDK | Reachable by a consumer |
-| ------------- | ---------------------------- | --------------------- | ----------------------- |
-| ML-DSA-44     | `ml_dsa44` (`ml-dsa.js:718`) | **Yes**               | **Yes**                 |
-| ML-DSA-65     | `ml_dsa65` (`ml-dsa.js:728`) | **Yes**               | **Yes**                 |
-| ML-DSA-87     | `ml_dsa87` (`ml-dsa.js:738`) | **Yes**               | **Yes**                 |
+| Parameter set | Exported by the vendored module            | Registered in the SDK | Reachable by a consumer |
+| ------------- | ------------------------------------------ | --------------------- | ----------------------- |
+| ML-DSA-44     | `ml_dsa44` (`vendor/ml-dsa/ml-dsa.ts:974`) | **Yes**               | **Yes**                 |
+| ML-DSA-65     | `ml_dsa65` (`vendor/ml-dsa/ml-dsa.ts:986`) | **Yes**               | **Yes**                 |
+| ML-DSA-87     | `ml_dsa87` (`vendor/ml-dsa/ml-dsa.ts:998`) | **Yes**               | **Yes**                 |
 
-`SIGNATURE_ALGORITHMS` (`algorithms.ts:104-129`) now carries all three entries, each pointing
+`SIGNATURE_ALGORITHMS` (`algorithms.ts:148-175`) now carries all three entries, each pointing
 at the vendored `getDilithium(...)` closure for its parameter set (`vendor/ml-dsa/ml-dsa.ts`),
 with byte lengths read from the provider at runtime rather than assumed — pulled directly from
 `ml_dsa44.lengths` / `ml_dsa65.lengths` / `ml_dsa87.lengths` and cross-checked against FIPS 204
@@ -187,7 +197,7 @@ the fact that all three share a package.** `ml_dsa44`, `ml_dsa65` and `ml_dsa87`
 by an independent call to the same `getDilithium(opts)` factory
 (`vendor/ml-dsa/ml-dsa.ts:974,986,998`), and both F204-13's integer-only `decompose`/
 `Power2Round` and F204-10's `finally`-block zeroization in `internal.verify` are defined once,
-inside that factory's body (`ml-dsa.ts:315` onward, `:864-871`) — not reimplemented
+inside that factory's body (`ml-dsa.ts:315` onward, `:865-877`) — not reimplemented
 per parameter set. Every call to `getDilithium` gets an independent closure over identical
 corrected logic, parameterized only by `GAMMA2`/`ETA`/etc., not by which correction runs.
 `vendor/ml-dsa/__tests__/rounding-equivalence.test.ts` already exercises this directly: its
@@ -270,9 +280,10 @@ visibility reason above, which governs the ML-DSA-87 clause identically.
 **F204-05 is CONFORMING, and its weaker force is why.** FIPS 204 makes approval a `should` for
 `rnd`, then explicitly permits alternatives: "other methods for generating fresh random values
 may be used", adding that "even a weak RBG may be preferable to the fully deterministic
-variants". The SDK never passes `extraEntropy` (§3.7), so the provider draws
-`randomBytes(signRandBytes)` fresh per signature at `ml-dsa.js:453`. Fresh random values are
-used, which is what the `may` clause requires.
+variants". Since corrective pass 2 the SDK draws `rnd` itself, 32 fresh bytes per signature from
+`sampleRandomness` (`sign.ts:114`), and passes them as `extraEntropy` (`sign.ts:127`; §3.7).
+Before that, the provider drew `randomBytes(signRandBytes)` itself (npm `ml-dsa.js:453`, as
+found). Fresh random values are used, which is what the `may` clause requires.
 
 The `should`-level preference for an approved RBG remains indeterminate for the same host
 reason as F204-02 — but a recommendation left unmet is not a requirement breached, and the
@@ -280,9 +291,10 @@ standard's own `may` clause forecloses reading it as one. **Do not import the ML
 onto this row**; FIPS 203 §3.3 makes the encapsulation randomness `m` a `shall`, and this is
 not that.
 
-**Evidence gap recorded, not credited:** no test in this repository asserts that two
-signatures over the same message with the same key differ — i.e. that signing is actually
-hedged rather than deterministic. The row rests on provider source inspection.
+**Evidence gap, closed in corrective pass 2:** `sign.test.ts:10` (`produces non-equal
+signatures for the same message (hedged / randomized signing)`) asserts that two signatures
+over the same message with the same key differ, i.e. that signing is hedged rather than
+deterministic.
 
 ### 3.3 F204-06, F204-07 — RBG failure indication
 
@@ -339,15 +351,15 @@ Behaviour was probed directly against the built `dist` rather than inferred from
 | σ length 3308 / 3310 / 0 / 2420  | returns `false`                | ✓      |
 | both correct, genuine signature  | returns `true`                 | ✓      |
 
-**The signature half conforms.** `sign.ts:126-127` calls the provider inside the try at
-`sign.ts:125`, and `ml-dsa.js:590` does `if (sig.length !== sigCoder.bytesLen) return false;` —
+**The signature half conforms.** `verify` calls the signer inside the try at `sign.ts:186-187`,
+and the vendored `internal.verify` (`vendor/ml-dsa/ml-dsa.ts:814`; npm `ml-dsa.js:590` as found) does `if (sig.length !== sigCoder.bytesLen) return false;` —
 commented upstream as "return false instead of exception". Guarded by
-`sign.test.ts:90` (`returns false (never throws) for a malformed signature of the wrong
+`sign.test.ts:158` (`returns false (never throws) for a malformed signature of the wrong
 length`).
 
 **The public-key half did not, as found.** `verify` called
 `requireKey(publicKey, 'signer', 'public', 'verify')` **outside** the try block, and
-`requireKey` (`algorithms.ts:169-174`) throws `PqcError('INVALID_KEY')` on a length mismatch.
+`requireKey` (`algorithms.ts:257`) throws `PqcError('INVALID_KEY')` on a length mismatch.
 The rejection never reached the catch that would have normalised it to `false`.
 
 Scope: **SDK-scope and closable in this repository.** The defect was the position of one check
@@ -380,17 +392,17 @@ The scoping is the substance of the change, not incidental to it:
   algorithm is `requireKey`'s to report — not a length mismatch to swallow.
 
 **Objective evidence.** `sign.test.ts`, two new cases, both passing. Cited by line
-explicitly here because the two are easy to conflate: `:90` (§3.4 above) is a
-_pre-existing_, already-conforming signature-length behavior, not this fix's evidence —
-the actual proof of F204-08's pk-length guard is `:102`, corrected here from an earlier
-draft that miscited it as `:90`.
+explicitly here because the two are easy to conflate: `:158` (§3.4 above) is a _pre-existing_,
+already-conforming signature-length behavior, not this fix's evidence — the actual proof of
+F204-08's pk-length guard is `:170`, corrected here from an earlier draft that miscited it as
+the signature-length test.
 
 | Test name                                                                                | What it establishes                                                                                                                                                     |
 | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sign.test.ts:102` (`returns false (never throws) for a public key of the wrong length`) | The pk half of §3.6.2, at five lengths: 0, 1951, 1953, 1312 (a valid ML-DSA-44 pk) and 2592 (a valid ML-DSA-87 pk)                                                      |
-| `sign.test.ts:132` (`still throws for a malformed key that is not a length mismatch`)    | The carve-out did not widen: wrong use still throws `WRONG_KEY_USE`, unknown algorithm still throws `UNSUPPORTED_ALGORITHM`, and a correct key still verifies to `true` |
+| `sign.test.ts:170` (`returns false (never throws) for a public key of the wrong length`) | The pk half of §3.6.2, at five lengths: 0, 1951, 1953, 1312 (a valid ML-DSA-44 pk) and 2592 (a valid ML-DSA-87 pk)                                                      |
+| `sign.test.ts:200` (`still throws for a malformed key that is not a length mismatch`)    | The carve-out did not widen: wrong use still throws `WRONG_KEY_USE`, unknown algorithm still throws `UNSUPPORTED_ALGORITHM`, and a correct key still verifies to `true` |
 
-The first mirrors the coverage `sign.test.ts:90` already had for signature length, including
+The first mirrors the coverage `sign.test.ts:158` already had for signature length, including
 the two lengths that are _valid_ for a different ML-DSA parameter set — the cases most likely
 to arise from a real key-distribution mistake. The second is the guard that matters for
 review: the obvious way to get this wrong is to relax `requireKey` globally, and that would
@@ -404,18 +416,22 @@ obtained a `true`. The defect was one of prescribed manner, not of security post
 correction changes the manner only.
 
 Superseded by this correction: the earlier note that no test asserted this behaviour.
-`sign.test.ts:167` (`rejects verify with a non-ML-DSA public key`) still asserts a _throw_,
+`sign.test.ts:235` (`rejects verify with a non-ML-DSA public key`) still asserts a _throw_,
 correctly, for a different condition (wrong algorithm, which §3.6.2 does not govern), and
-`sign-verify-catch.test.ts:38` still uses a **correct** 1952-byte key on purpose so it reaches
+`sign-verify-catch.test.ts:37` still uses a **correct** 1952-byte key on purpose so it reaches
 the signer.
 
 ### 3.5 F204-09 … F204-12 — Intermediate values
 
-**F204-09 — CONFORMING (delegated).** `ml-dsa.js` contains 14 `cleanBytes` call sites, at
-lines 372, 390, 411, 436, 466, 501, 538, 549, 554, 564, 570, 575, 659 and 684 — covering
-keygen expansion, the signing loop's scratch state, `rnd` (`ml-dsa.js:466`, `:501`, wiping only
-entropy the module itself generated), and the formatted message `M` in the external `sign`
-wrapper. No breach was demonstrated. No test in this repository guards it, hence `(delegated)`.
+**F204-09 — CONFORMING (delegated).** The vendored `vendor/ml-dsa/ml-dsa.ts` contains 14 `cleanBytes` call
+sites outside `internal.verify`, at lines 557, 576, 597, 622, 654, 687, 723, 734, 739, 749,
+755, 759, 900 and 934 — covering keygen expansion, the signing loop's scratch state, `rnd`
+(`:654`, `:687`, wiping only entropy the module itself generated), the internally derived
+`mu` (`:759`), and the formatted message `M` in the external `sign` and `prehash` wrappers
+(`:900`, `:934`). The npm `ml-dsa.js` 0.7.1 had the same 14 sites, at lines 372 … 684, when
+this row was first assessed; the nine further calls at `:868-876` are F204-10's `finally`
+(below). No breach was demonstrated. No test in this repository observes these wipes, hence
+`(delegated)` in the §1.2 sense: vendored code verified by source inspection, not by a test.
 
 _Corrective pass 2 note._ `provider-tripwires.test.ts` asserts that repeated keygens and
 hedged signatures produce fresh outputs and that keygen outputs do not alias. Those are
@@ -444,8 +460,9 @@ commitment all survived the call.
 
 **Why it became closable.** When first recorded this was provider-scope and not fixable from
 here (§1.3). The ML-DSA surface has since been vendored into
-`packages/core/src/vendor/ml-dsa/ml-dsa.ts`, and `algorithms.ts` resolves `ml-dsa-65` to that
-copy, so a correction now ships to consumers through `dist`.
+`packages/core/src/vendor/ml-dsa/ml-dsa.ts`, and `algorithms.ts:28` resolves ML-DSA-44, ML-DSA-65
+and ML-DSA-87 to that copy, so a correction now ships to consumers through `dist`. The vendored
+`internal.verify` is at `vendor/ml-dsa/ml-dsa.ts:765-878`.
 
 **The correction, as applied.** `internal.verify`'s body is wrapped in `try`/`finally`, and the
 `finally` zeroizes every fresh intermediate: `t1`, `tr`, `mu`, `z`, `h`, `c`, `zNtt`, `c2` and
@@ -492,8 +509,9 @@ line so it is not re-added.
 **Output is unchanged**, cross-verified against the unpatched npm primitive — see §3.6, which
 records the same check for F204-13.
 
-**Scope.** Closed for ML-DSA. SLH-DSA still resolves against the npm package and remains
-provider-scope for this requirement. X-Wing is not mentioned here — corrected 2026-09-09:
+**Scope.** Closed for ML-DSA-44, ML-DSA-65 and ML-DSA-87, which share the one factory (§3.1).
+SLH-DSA is vendored separately since #244 (`vendor/slh-dsa/`); its destruction requirement is
+FIPS 205's own row F205-03 (`FIPS-205-MATRIX.md` §3.14). X-Wing is not mentioned here — corrected 2026-09-09:
 F204-10 is about zeroization in ML-DSA's `internal.verify`, and X-Wing is a KEM with no
 `verify`/signature surface at all, so this requirement does not apply to it in any scope.
 The earlier text naming X-Wing here was a copy-paste from the FIPS-203-MATRIX's parallel
@@ -502,7 +520,7 @@ X-Wing.
 
 **F204-11 — CONFORMING.** The seed carries its own `shall`: "shall be treated with the same
 safeguards as a private key". `generateKeyPairFromSeed` (`keys.ts:116`) is absent from the
-export block at `index.ts:22-34`, and `packages/core/package.json` declares a single `"."`
+export block at `index.ts:25-38`, and `packages/core/package.json` declares a single `"."`
 export with no subpath, so the seeded interface is unreachable from consumers. It is used only
 by the test suite and the golden-vector scripts. Since #236 (2026-12-17) `generate` also
 zeroes the 32-byte seed it draws, in a `finally`, once `generateKeyPairFromSeed` returns
@@ -516,18 +534,19 @@ F203-21 in the FIPS 203 matrix, which is the established precedent for a `MAY`-l
 
 The provider's ML-DSA rounding functions were read before this row was assigned a status —
 the Stage 2 registry required that explicitly, and the first FIPS 203 matrix's retraction is
-why. Four sites in `ml-dsa.js` use double division:
+why. Four sites in the npm `ml-dsa.js` (0.7.1, as found) used double division. The last
+column gives the integer-only counterpart in the vendored copy today:
 
-| Line  | Expression                                       | Function      |
-| ----- | ------------------------------------------------ | ------------- |
-| 174   | `Math.floor((rPlus - r0) / (2 * GAMMA2)) \| 0`   | `decompose`   |
-| 215   | `Math.floor((rPlus - r0) / 2 ** D) \| 0`         | `Power2Round` |
-| 201   | `Math.floor((Q - 1) / (2 * GAMMA2))`             | `HINT_M`      |
-| 49-50 | `Math.floor((Q - 1) / 88) \| 0`, `.../ 32) \| 0` | `GAMMA2_1/2`  |
+| Line  | Expression                                       | Function      | Vendored now                      |
+| ----- | ------------------------------------------------ | ------------- | --------------------------------- |
+| 174   | `Math.floor((rPlus - r0) / (2 * GAMMA2)) \| 0`   | `decompose`   | `vendor/ml-dsa/ml-dsa.ts:331`     |
+| 215   | `Math.floor((rPlus - r0) / 2 ** D) \| 0`         | `Power2Round` | `vendor/ml-dsa/ml-dsa.ts:383`     |
+| 201   | `Math.floor((Q - 1) / (2 * GAMMA2))`             | `HINT_M`      | `vendor/ml-dsa/ml-dsa.ts:373`     |
+| 49-50 | `Math.floor((Q - 1) / 88) \| 0`, `.../ 32) \| 0` | `GAMMA2_1/2`  | `vendor/ml-dsa/ml-dsa.ts:162-163` |
 
 In JavaScript `/` is always IEEE-754 double division; wrapping it in `Math.floor` does not
-change the arithmetic performed. `decompose` backs `HighBits` (`ml-dsa.js:177`) and `LowBits`
-(`:178`) and runs per coefficient during both signing and verification; `Power2Round` runs
+change the arithmetic performed. `decompose` backs `HighBits` and `LowBits` (npm `ml-dsa.js:177-178` as found;
+`vendor/ml-dsa/ml-dsa.ts:346-347` now) and runs per coefficient during both signing and verification; `Power2Round` runs
 during key generation and signing.
 
 FIPS 204 §3.6.4 is unconditional and is a `shall`. §3.6.4 even supplies the integer-only
@@ -544,7 +563,7 @@ Output correctness does not discharge a prohibition on the arithmetic medium.
 
 **Why it became closable.** When first recorded this was provider-scope (§1.3). The ML-DSA
 surface has since been vendored into `packages/core/src/vendor/ml-dsa/ml-dsa.ts`, and
-`algorithms.ts` resolves `ml-dsa-65` to that copy.
+`algorithms.ts:28` resolves ML-DSA-44, ML-DSA-65 and ML-DSA-87 to that copy.
 
 **The correction, as applied.** All five sites are integer-only. The divisor decides the form,
 following §3.6.4's own guidance — "If 𝑦 is a power of two, it may be more efficient to use bit
@@ -596,22 +615,25 @@ signatures and keys must stay valid:
 `GAMMA2_2` use shifts and are not affected. This is the same trade-off accepted for ML-KEM's
 `Compress_d` (F203-19) and is a known cost of conformance here, not an oversight.
 
-**Scope.** Closed for ML-DSA. SLH-DSA still resolves against the npm package; its equivalent
-question is registered but unexamined — `FIPS-205-MATRIX.md` §3.4 records that neither this
-finding nor the ML-KEM one transfers to it.
+**Scope.** Closed for ML-DSA-44, ML-DSA-65 and ML-DSA-87. SLH-DSA is vendored separately since
+#244; its floating-point question is FIPS 205's row F205-06, which `FIPS-205-MATRIX.md` §3.14
+records as NONCONFORMING only for the `@noble/hashes` sites. That matrix's §3.4 records that
+neither this finding nor the ML-KEM one transfers to it.
 
 ### 3.7 F204-14, F204-15 — Hedged and deterministic signing
 
 **F204-14 — NOT APPLICABLE. The deterministic variant is definitively unreachable through any
 public path**, and this was settled rather than hedged:
 
-1. `SignatureOptions` (`types.ts:38-41`) declares `context` only.
+1. `SignatureOptions` (`types.ts:89-92`) declares `context` only.
 2. `toNobleOptions` (`sign.ts:21-32`) does not forward its argument. It **constructs a new
    object**, returning either `undefined` or `{ context: options.context }`. Any additional
    property on a caller-supplied object — including `extraEntropy` passed from untyped
    JavaScript, which TypeScript could not prevent — is discarded before the provider is
    reached.
-3. `sign.ts:127` passes that constructed object as the only options argument.
+3. `sign.ts:127` passes that constructed object plus `extraEntropy: rnd`, where `rnd` is the
+   SDK's own 32 fresh bytes from `sampleRandomness` (`sign.ts:114`). The SDK's value is written
+   last, so nothing a caller supplies can replace it.
 4. `SIGNATURE_ALGORITHMS` is not exported from `index.ts`, and the package declares a single
    `"."` export, so the provider object cannot be reached directly to call it with
    `extraEntropy: false`.
@@ -653,20 +675,18 @@ HashML-DSA; the latter is inert here (§3.9).
 **Confirmed as flagged in Stage 2: the SDK does not expose HashML-DSA.** All four rows are
 `NOT APPLICABLE`.
 
-- The provider implements it — `ml-dsa.d.ts:27` declares
-  `prehash: (hash: TArg<CHash>) => TRet<Signer>`, with the implementation at `ml-dsa.js:666`.
-- A repository-wide grep over `packages/core/src` and `packages/cli/src` finds **no** reference
-  to `prehash` outside `packages/core/src/vendor/ml-kem/utils.ts`, which is the whole-file
-  vendored copy of the provider's shared utilities. Those symbols are dead code there: the
-  vendored `utils.ts` is shared by both the vendored ML-KEM and ML-DSA modules (`ml-dsa.ts`
-  imports its `Signer`/`CryptoKeys` types and helpers from it), and neither vendored module's
-  own file exposes a `prehash` export — corrected 2026-09-09: this previously said "ML-DSA
-  resolves to the npm package's own copy," which was already false by the time it was
-  written (ML-DSA was vendored into `packages/core/src/vendor/ml-dsa/ml-dsa.ts` on
-  2026-09-08, §3.5/§3.6) and is more false now that ML-DSA-44/87 are registered against
-  that same vendored copy too (§3.1).
+- The vendored module implements it: the `DSA` type declares
+  `prehash: (hash: TArg<CHash>) => TRet<Signer>` (`vendor/ml-dsa/ml-dsa.ts:137`), with the
+  implementation at `vendor/ml-dsa/ml-dsa.ts:913`. The npm package has the same method.
+- Outside `vendor/`, a grep over `packages/core/src` and `packages/cli/src` finds **no**
+  reference to `prehash`. Inside `vendor/` it appears only in the vendored provider code
+  itself — `ml-dsa/ml-dsa.ts`, `slh-dsa/slh-dsa.ts` and the shared helpers in `ml-kem/utils.ts`
+  and `slh-dsa/utils.ts` — as a method of the signer objects and its support code; the SDK
+  never calls it. Corrected 2026-12-21: this bullet previously said that neither vendored
+  module exposes `prehash`, which is false — `ml_dsa44`, `ml_dsa65` and `ml_dsa87` each carry
+  a `prehash` method.
 - `sign.ts:127` calls `spec.signer.sign(...)` — the pure variant only.
-- `SIGNATURE_ALGORITHMS` is not exported from `index.ts:22-34`, so a consumer cannot reach the
+- `SIGNATURE_ALGORITHMS` is not exported from `index.ts:25-38`, so a consumer cannot reach the
   provider object to call `prehash()` through this package's public entry point.
 
 The rows are retained rather than deleted so the coverage boundary stays visible. If
@@ -676,10 +696,14 @@ on its own.
 
 ### 3.10 F204-21, F204-22 — Symmetric primitives and key binding
 
-**F204-21 — CONFORMING (delegated).** `ml-dsa.js` imports `shake128` and `shake256` from
-`@noble/hashes/sha3.js`, the FIPS 202 functions, and uses them byte-oriented with `dkLen`
-expressed in bytes throughout. No test in this repository isolates the hash wiring; the ACVP
-vectors exercise it indirectly, which is assurance evidence rather than a direct guard.
+**F204-21 — CONFORMING, closed 2026-09-09 (corrective pass 2).** The vendored
+`vendor/ml-dsa/ml-dsa.ts` imports `shake256` from `@noble/hashes/sha3.js` (`:55`) and gets
+`shake128` through the shared `vendor/ml-kem/_crystals.ts` (`:26`); `@pqc-sdk/core` pins
+`@noble/hashes` at `2.5.0`. Both are the FIPS 202 functions, used byte-oriented with `dkLen`
+expressed in bytes throughout. `vendor/ml-dsa/__tests__/provider-tripwires.test.ts` checks
+SHAKE256 and SHAKE128 against NIST FIPS 202 known-answer vectors; the ACVP vectors exercise
+the wiring indirectly. This paragraph still read `CONFORMING (delegated)` and "no test" after
+the row closed; corrected 2026-12-21, no status change.
 
 **F204-22 — NOT APPLICABLE.** §3.5's `should` is addressed to "users of digital signatures",
 not to the implementation, and concerns binding a public key to an identity — certificates,
@@ -797,3 +821,4 @@ was computed.
 | 2026-12-17 | SDK-owned secret copies wiped (#236): `generate` zeroes its seed, `sign` zeroes the UTF-8 encoding of a string message. No row status changed; F204-09 stays `CONFORMING (delegated)`, F204-11 stays `CONFORMING`. `keys.ts` and `sign.ts` citations refreshed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | 2026-12-20 | Dependency update, no row status changed: `@pqc-sdk/core` now pins `@noble/ciphers`, `@noble/curves` and `@noble/hashes` at `2.5.0` (was `2.4.0`). The vendored ML-DSA reads SHAKE from `@noble/hashes` 2.5.0, which still uses the `Keccak` class for SHAKE; the ACVP vectors and the provider tripwires pass on it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 2026-12-20 | `verify` returns `false` instead of throwing `INVALID_CONTEXT` for a context over 255 bytes (see `FIPS-205-MATRIX.md` §3.15). F204-16 concerns signing, which still throws; §3.8 updated, no row status changed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 2026-12-21 | Evidence refresh against `1731f3f`, no row status changed. Header and §1.3: ML-DSA is vendored in `vendor/ml-dsa/` (0.7.1 sources, npm pin 0.8.0). §1.3 was rewritten with SDK / Vendored / Provider labels; it no longer says F204-10 and F204-13 are NONCONFORMING, which was only true before vendoring. §1.2: `CONFORMING (delegated)` now also covers provider code vendored into this repository, verified by source inspection without a test. F204-09 keeps that status under the wider definition, with the component `Vendored` and its 14 `cleanBytes` lines cited in `vendor/ml-dsa/ml-dsa.ts` (§3.5). F204-16: the evidence text no longer says `verify` throws. F204-21: the component is the vendored code plus `@noble/hashes` 2.5.0, and the §3.10 narrative now matches the row. F204-05 (§3.2, §3.7): the SDK supplies `rnd`, and the hedged-signing test exists. §3.1, §3.4, §3.6 and §3.9 now cite the vendored ML-DSA; npm line numbers are kept only as "as found". §3.5 and §3.6: SLH-DSA has been vendored since #244. Moved line citations refreshed in F204-01, -05, -11, -16, -17, -18 and -19.                                                  |
