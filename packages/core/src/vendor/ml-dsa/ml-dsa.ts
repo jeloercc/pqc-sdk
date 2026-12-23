@@ -33,6 +33,12 @@
  *   3. F204-10: internal.verify() zeroizes its intermediates via try/finally, where
  *      upstream had no cleanBytes call on that path at all (FIPS 204 §3.6.3).
  *   4. Added the `@ts-nocheck` directive on line 1 — see below.
+ *   5. Ported from upstream 0.8.0 (2026-12-22): internal.verify() rejects a signature of
+ *      the wrong length with a RangeError (0.7.1 returned false), and decodes σ from one
+ *      owned copy, so c˜ is read from the same bytes for SampleInBall and for the final
+ *      comparison even if the caller's buffer changes in between. The SDK's verify() in
+ *      ../../sign.ts still returns false for a wrong-length σ: its catch maps the throw.
+ *      The 0.8.0 rewrite of verify for speed was not taken.
  *
  * Type checking: this repo compiles with `noUncheckedIndexedAccess`, which upstream does
  * not use. As with the vendored ML-KEM files, the resulting errors are all `T | undefined`
@@ -60,6 +66,7 @@ import {
   type BytesCoderLen,
   checkHash,
   cleanBytes,
+  copyBytes,
   type CryptoKeys,
   equalBytes,
   getMessage,
@@ -780,7 +787,7 @@ function getDilithium(opts_: TArg<DilithiumOpts>): TRet<DSA> {
       // that are used as bearer tokens ... Intermediate values of the verification algorithm
       // may reveal information about its inputs".
       //
-      // The bindings are hoisted so a `finally` can reach them: verify has seven early
+      // The bindings are hoisted so a `finally` can reach them: verify has six early
       // `return false` exits, and zeroization that only runs on the success path would miss
       // exactly the cases an attacker drives. Same shape as `encapsulate` in
       // ../ml-kem/ml-kem.ts, which already wraps its scratch state in try/finally.
@@ -789,7 +796,8 @@ function getDilithium(opts_: TArg<DilithiumOpts>): TRet<DSA> {
       // views* into its input for numeric segments and fresh objects only for coder
       // segments (see splitCoder in ../ml-kem/utils.ts):
       //   • `rho`    — a view into the caller's `publicKey`; wiping it corrupts their key.
-      //   • `cTilde` — a view into the caller's `sig`; likewise.
+      //   • `cTilde` — a view into the owned copy of `sig` (item 5 in the header); that copy
+      //     holds only public signature bytes.
       //   • `msg`, `sig`, `publicKey` — caller-owned inputs. FIPS 204 §3.6.3 governs
       //     *intermediate* data; FIPS 205 §3.1 is the standard that extends this to "local
       //     copies of the inputs", and this is not that algorithm.
@@ -805,16 +813,22 @@ function getDilithium(opts_: TArg<DilithiumOpts>): TRet<DSA> {
       let zNtt: Poly[] | undefined;
       let c2: Uint8Array | undefined;
       const wTick1: Poly[] = [];
+      // LOCAL MODIFICATION (ported from upstream 0.8.0). A wrong-length signature is API
+      // misuse and throws; a correctly sized but malformed one is a verification failure and
+      // returns false below. 0.7.1 returned false here.
+      abytes(sig, sigCoder.bytesLen, 'signature');
+      // Decode an owned snapshot: c˜ is read again for the final comparison, and `sig` may be
+      // backed by a SharedArrayBuffer. Every step must observe the same bytes.
+      const sigCopy = copyBytes(sig);
       try {
         // ML-DSA.Verify(pk, M, σ): Verifes a signature σ for a message M.
         const [rho, t1Decoded] = publicCoder.decode(publicKey); // (ρ, t1) ← pkDecode(pk)
         t1 = t1Decoded;
         tr = shake256(publicKey, { dkLen: TR_BYTES }); // 6: tr ← H(BytesToBits(pk), 512)
 
-        if (sig.length !== sigCoder.bytesLen) return false; // return false instead of exception
         // (c˜, z, h) ← sigDecode(σ)
         // ▷ Signer’s commitment hash c ˜, response z and hint
-        const [cTilde, zDecoded, hDecoded] = sigCoder.decode(sig);
+        const [cTilde, zDecoded, hDecoded] = sigCoder.decode(sigCopy);
         z = zDecoded;
         h = hDecoded;
         if (h === false) return false; // if h = ⊥ then return false
@@ -863,7 +877,7 @@ function getDilithium(opts_: TArg<DilithiumOpts>): TRet<DSA> {
         for (const t of z) if (polyChknorm(t, GAMMA1 - BETA)) return false;
         return equalBytes(cTilde, c2);
       } finally {
-        // LOCAL MODIFICATION (F204-10). Runs on every exit, including the seven early
+        // LOCAL MODIFICATION (F204-10). Runs on every exit, including the six early
         // `return false` paths and any throw.
         if (t1 !== undefined) cleanBytes(t1);
         if (tr !== undefined) cleanBytes(tr);

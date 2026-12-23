@@ -13,6 +13,13 @@
  *   1. Added the `@ts-nocheck` directive on line 1.
  *   2. F203-18 follow-up: split/vector encoders clear owned nested encodings and
  *      partial aggregate outputs on exceptions, while preserving borrowed raw fields.
+ *   3. Ported from upstream 0.8.0 (2026-12-22): `checkOptKeys` reads each accepted option
+ *      through `getOwnOption` (own properties only; Object.prototype pollution ignored,
+ *      an option inherited from any other prototype throws); `validateOpts` rejects any
+ *      ArrayBuffer view explicitly; `splitCoder` and `vecCoder` validate their lengths with
+ *      `anumber`; `getMessagePrehash` checks that `hash(msg)` is `hash.outputLen` bytes.
+ *      The 0.7.1 plain-object prototype check in `validateOpts` is kept: 0.8.0 dropped it,
+ *      which is a relaxation, not a fix.
  *
  * This file serves every noble-post-quantum algorithm, so much of it is unused by the
  * vendored ML-KEM surface. It is retained whole rather than trimmed, so that
@@ -336,6 +343,8 @@ export type SigOpts = VerOpts & {
 export function validateOpts(opts: object): void {
   // Arrays silently passed here before, but these call sites expect named option-bag fields.
   if (isBytes(opts)) throw new TypeError('"opts" expected object, got Uint8Array');
+  // LOCAL MODIFICATION (upstream 0.8.0): reject every ArrayBuffer view by name.
+  if (ArrayBuffer.isView(opts)) throw new TypeError('"opts" expected object, got ArrayBuffer view');
   aobject(opts, 'opts');
   const proto = Object.getPrototypeOf(opts);
   // Options are security parameters, not general class instances. Restricting the bag to own
@@ -357,6 +366,20 @@ export const SIG_OPT_KEYS: readonly ['context', 'extraEntropy'] = /* @__PURE__ *
   'context',
   'extraEntropy',
 ] as const);
+
+// LOCAL MODIFICATION (upstream 0.8.0): read an option only from the bag's own properties.
+// Object.prototype pollution is ignored; an option inherited from any other prototype throws.
+const hasOwn = (o: object, k: PropertyKey) => Object.prototype.hasOwnProperty.call(o, k);
+function getOwnOption(opts: object, key: string): unknown {
+  if (hasOwn(opts, key)) return (opts as any)[key];
+  if (!(key in opts)) return undefined;
+  for (let p = Object.getPrototypeOf(opts); p !== null; p = Object.getPrototypeOf(p)) {
+    if (!hasOwn(p, key)) continue;
+    if (p === Object.prototype) return undefined; // pollution: ignore
+    throw new TypeError(`"${key}" option must be an own property`);
+  }
+  return undefined;
+}
 
 /**
  * Rejects option keys the caller did not mean to set.
@@ -383,18 +406,22 @@ export const SIG_OPT_KEYS: readonly ['context', 'extraEntropy'] = /* @__PURE__ *
  */
 export function checkOptKeys<T extends object>(opts: T, allowed: readonly string[]): T {
   validateOpts(opts);
-  // Snapshot once before validation: Object.assign follows the same own-enumerable option-bag
-  // semantics as noble-hashes, while the null prototype keeps omitted fields immune to pollution.
-  const normalized = Object.assign(Object.create(null), opts) as Record<string, unknown>;
-  for (const [k, v] of Object.entries(normalized)) {
+  // LOCAL MODIFICATION (upstream 0.8.0): reject unknown own keys, then build the normalized
+  // bag from the accepted keys only, each read once through getOwnOption.
+  for (const k of Object.keys(opts)) {
+    if (allowed.includes(k)) continue;
     // `undefined` means unset everywhere else in these validators, and building an options bag by
     // spread is a normal way to reach these calls, so present-but-undefined stays equivalent to
-    // omission.
-    if (v === undefined) continue;
-    if (!allowed.includes(k))
-      throw new TypeError(
-        'unexpected option "' + String(k) + '"; expected one of: ' + allowed.join(', ')
-      );
+    // omission. An own `__proto__` key (e.g. from JSON.parse) is unknown and rejected here.
+    if ((opts as Record<string, unknown>)[k] === undefined) continue;
+    throw new TypeError(
+      'unexpected option "' + String(k) + '"; expected one of: ' + allowed.join(', ')
+    );
+  }
+  const normalized = Object.create(null) as Record<string, unknown>;
+  for (const k of allowed) {
+    const v = getOwnOption(opts, k);
+    if (v !== undefined) normalized[k] = v;
   }
   return Object.freeze(normalized) as T;
 }
@@ -571,6 +598,8 @@ export function splitCoder<T extends (number | BytesCoderLen<any>)[]>(
 ): TRet<BytesCoder<SplitOut<T>> & { bytesLen: number }> {
   const getLength = (c: TArg<number | BytesCoderLen<any>>) =>
     typeof c === 'number' ? c : (c as BytesCoderLen<any>).bytesLen;
+  // LOCAL MODIFICATION (upstream 0.8.0): validate every segment length.
+  for (let i = 0; i < lengths.length; i++) anumber(getLength(lengths[i]), `lengths[${i}]`);
   const bytesLen: number = lengths.reduce((sum: number, a) => sum + getLength(a), 0);
   return {
     bytesLen,
@@ -632,6 +661,9 @@ export function splitCoder<T extends (number | BytesCoderLen<any>)[]>(
  */
 export function vecCoder<T>(c: TArg<BytesCoderLen<T>>, vecLen: number): TRet<BytesCoderLen<T[]>> {
   const coder = c as BytesCoderLen<T>;
+  // LOCAL MODIFICATION (upstream 0.8.0): validate both factors of bytesLen.
+  anumber(vecLen, 'vecLen');
+  anumber(coder.bytesLen, 'c.bytesLen');
   const bytesLen = vecLen * coder.bytesLen;
   return {
     bytesLen,
@@ -828,8 +860,10 @@ export function getMessagePrehash(
   abytes_(msg, undefined, 'msg');
   abytes_(ctx, undefined, 'ctx');
   if (ctx.length > 255) throw new RangeError('context should be 255 bytes or less');
-  const hashed = hash(msg);
-  return concatBytes(new Uint8Array([1, ctx.length]), ctx, hash.oid!, hashed);
+  // LOCAL MODIFICATION (upstream 0.8.0): the digest must be exactly hash.outputLen bytes.
+  const { outputLen, oid } = hash;
+  const hashed = abytes_(hash(msg), outputLen, 'hash(msg)');
+  return concatBytes(new Uint8Array([1, ctx.length]), ctx, oid!, hashed);
 }
 
 /**

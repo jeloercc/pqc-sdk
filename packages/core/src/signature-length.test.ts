@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { pqc } from './index.js';
 import type { KeyPair } from './types.js';
+import { ml_dsa65 } from './vendor/ml-dsa/ml-dsa.js';
 import { slh_dsa_sha2_128s } from './vendor/slh-dsa/slh-dsa.js';
 
 // `pqc.verify` returns `false`, never throws, for a signature of the wrong length. Since
@@ -47,6 +48,13 @@ describe.each(CASES)(
 );
 
 describe('provider tripwire: what the SDK is shielding callers from', () => {
+  it('the vendored ML-DSA verify (ported from upstream 0.8.0) throws on a wrong-length signature', () => {
+    const { publicKey } = ml_dsa65.keygen();
+
+    expect(() => ml_dsa65.verify(new Uint8Array(1), message, publicKey)).toThrow(/signature/);
+    expect(() => ml_dsa65.verify(new Uint8Array(3310), message, publicKey)).toThrow(/signature/);
+  });
+
   it(
     'the vendored SLH-DSA verify (upstream 0.8.0 behaviour) throws on a wrong-length signature',
     () => {

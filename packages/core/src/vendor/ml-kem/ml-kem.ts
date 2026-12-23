@@ -32,6 +32,10 @@
  *      snapshot of the ciphertext, so a caller buffer that changes mid-operation cannot
  *      make decryption, comparison and implicit rejection see different bytes.
  *   8. Ported from upstream 0.8.0: a prepared key throws if used after clean().
+ *   9. Ported from upstream 0.8.0 (2026-12-22): encapsulate() validates, hashes and
+ *      encrypts one owned copy of the public key; prepare() runs the modulus check on its
+ *      detached copy instead of the caller's buffer; both encapsulate() paths return the
+ *      shared secret as its own copy and wipe the whole of `kr` on every exit.
  *
  * Type checking: this repo compiles with `noUncheckedIndexedAccess: true`, which upstream
  * does not use. Every one of the 37 resulting errors across the three vendored files is
@@ -710,22 +714,24 @@ function createKyber(opts: TArg<KyberOpts>): TRet<MLKEM> {
       // module-sampled branch changes; a caller-supplied message is untouched.
       const m = ownMsg ? sampleRandomness(msgLen) : (msg as TArg<Uint8Array>);
       let kr: Uint8Array | undefined;
-      let completed = false;
       try {
-        abytes(publicKey, lengths.publicKey, 'publicKey');
+        // LOCAL MODIFICATION (upstream 0.8.0): validate, hash and encrypt with the same
+        // bytes. A caller buffer that changes mid-call cannot pass the modulus check with
+        // one value and be encrypted under another.
+        const pk = copyBytes(abytes(publicKey, lengths.publicKey, 'publicKey'));
         abytes(m, msgLen, 'message');
-        validateModulus(publicKey, 'encapsulate');
+        validateModulus(pk, 'encapsulate');
         // derive randomness
-        kr = HASH512.create().update(m).update(HASH256(publicKey)).digest();
-        const cipherText = KPKE.encrypt(publicKey, m, kr.subarray(32, 64));
-        const result = {
+        kr = HASH512.create().update(m).update(HASH256(pk)).digest();
+        const cipherText = KPKE.encrypt(pk, m, kr.subarray(32, 64));
+        // LOCAL MODIFICATION (upstream 0.8.0): the shared secret is returned as its own
+        // copy, so the whole of `kr` (K and the encryption coins r) is wiped on every exit.
+        return {
           cipherText: cipherText as TRet<Uint8Array>,
-          sharedSecret: kr.subarray(0, 32) as TRet<Uint8Array>,
+          sharedSecret: copyBytes(kr.subarray(0, 32)) as TRet<Uint8Array>,
         };
-        completed = true;
-        return result;
       } finally {
-        if (kr !== undefined) cleanBytes(completed ? kr.subarray(32) : kr);
+        if (kr !== undefined) cleanBytes(kr);
         if (ownMsg) cleanBytes(m);
       }
     },
@@ -781,8 +787,10 @@ function createKyber(opts: TArg<KyberOpts>): TRet<MLKEM> {
      */
     prepare: (publicKey: TArg<Uint8Array>): TRet<KEMPrepared> => {
       abytes(publicKey, lengths.publicKey, 'publicKey');
-      validateModulus(publicKey, 'prepare');
       const ek = copyBytes(publicKey); // detach from the caller before caching
+      // LOCAL MODIFICATION (upstream 0.8.0): check the detached copy that is cached and used,
+      // not the caller's buffer, which may change after this call returns.
+      validateModulus(ek, 'prepare');
       const publicKeyHash = HASH256(ek);
       const cached = KPKE.prepare(ek);
       // LOCAL MODIFICATION (upstream 0.8.0): refuse use after clean().
@@ -797,19 +805,17 @@ function createKyber(opts: TArg<KyberOpts>): TRet<MLKEM> {
           // LOCAL MODIFICATION (F203-11): see the note at the non-prepared encapsulate.
           const m = ownMsg ? sampleRandomness(msgLen) : (msg as TArg<Uint8Array>);
           let kr: Uint8Array | undefined;
-          let completed = false;
           try {
             abytes(m, msgLen, 'message');
             kr = HASH512.create().update(m).update(publicKeyHash).digest();
             const cipherText = cached.encrypt(m, kr.subarray(32, 64));
-            const result = {
+            // LOCAL MODIFICATION (upstream 0.8.0): see the non-prepared encapsulate.
+            return {
               cipherText: cipherText as TRet<Uint8Array>,
-              sharedSecret: kr.subarray(0, 32) as TRet<Uint8Array>,
+              sharedSecret: copyBytes(kr.subarray(0, 32)) as TRet<Uint8Array>,
             };
-            completed = true;
-            return result;
           } finally {
-            if (kr !== undefined) cleanBytes(completed ? kr.subarray(32) : kr);
+            if (kr !== undefined) cleanBytes(kr);
             if (ownMsg) cleanBytes(m);
           }
         },

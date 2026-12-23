@@ -119,6 +119,39 @@ prepared keys throw after `clean()`, and both decapsulation paths work from one 
 of the ciphertext. `__tests__/upstream-0.8-fixes.test.ts` covers them. The version and
 digests above still describe the 0.7.1 starting point.
 
+### Upstream 0.8.0 security fixes carried onto 0.7.1 (2026-12-22)
+
+The remaining security fixes from upstream commit 2937219 (released in 0.8.0) are
+re-implemented in the vendored files. Each change is marked `LOCAL MODIFICATION
+(upstream 0.8.0)` in the code and listed in the file's header.
+
+- `ml-kem.ts` (item 9): `encapsulate()` validates, hashes and encrypts one owned copy of
+  the public key. `prepare()` runs the modulus check on its detached copy, not on the
+  caller's buffer. Both encapsulation paths return the shared secret as its own copy
+  and wipe all 64 bytes of `kr`.
+- `../ml-dsa/ml-dsa.ts` (item 5): `verify` decodes σ from one owned copy, and a signature
+  of the wrong length throws a `RangeError`. In 0.7.1 it returned `false`. The SDK's
+  `verify` still returns `false` for it, through its catch in `sign.ts`.
+- `_crystals.ts` (item 3): `XOF128`/`XOF256` reject a `blockLen` of 0.
+- `utils.ts` (item 3):
+  - `checkOptKeys` reads accepted options only through own properties (`getOwnOption`).
+  - `validateOpts` rejects every ArrayBuffer view.
+  - `splitCoder` and `vecCoder` check their lengths with `anumber`.
+  - `getMessagePrehash` checks that `hash(msg)` is `hash.outputLen` bytes.
+
+Two parts of upstream 0.8.0 are left out on purpose:
+
+- **The plain-object check stays.** 0.8.0 dropped the 0.7.1 check in `validateOpts`
+  that rejects option bags with a custom prototype. That is a relaxation, not a fix, so
+  the vendored copy keeps the check.
+- **The `aobject` brand check is not ported.** It falls outside the 2937219 fix list
+  carried here.
+
+Not taken either: the speed rewrites (upstream 22dfa0a and 657afad) and anything from
+0.8.1. `__tests__/upstream-0.8-security-fixes.test.ts`,
+`../ml-dsa/__tests__/verify-zeroization.test.ts` and `../../signature-length.test.ts`
+cover the fixes. The version and digests above still describe the 0.7.1 starting point.
+
 ## License
 
 The following applies to `ml-kem.ts`, `_crystals.ts` and `utils.ts` in this directory.
