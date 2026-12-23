@@ -290,9 +290,10 @@ try {
           if (!inputs.every((a, i) => same(a, snapshots[i])))
             controlErrors.push({ ...id, issue: 'borrowed input mutated' });
           if (!scenario.fault && out) {
+            const secret = operation === 'encapsulate' ? out.sharedSecret : out;
             if (
-              operation === 'decapsulate' &&
-              context.values.some((v) => v.ref.buffer === out.buffer)
+              (operation === 'decapsulate' || operation === 'encapsulate') &&
+              context.values.some((v) => v.ref.buffer === secret.buffer)
             )
               controlErrors.push({ ...id, issue: 'returned secret aliases an intermediate' });
             const correct =
@@ -358,7 +359,9 @@ try {
                     ...context.values.filter(
                       (v) =>
                         (operation === 'keygen' && ['digest', 'seed-copy'].includes(v.role)) ||
-                        (operation === 'encapsulate' && scenario.fault && v.role === 'digest'),
+                        // kr is wiped in full on success too: the shared secret is returned
+                        // as its own copy (ported from upstream 0.8.0).
+                        (operation === 'encapsulate' && v.role === 'digest'),
                     ),
                   ]
                 : context.values.filter(

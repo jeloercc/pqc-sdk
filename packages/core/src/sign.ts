@@ -39,9 +39,10 @@ function toNobleOptions(options?: SignatureOptions): { context: Uint8Array } | u
  * > it shall return false whenever the lengths of either of these inputs differ from
  * > their lengths specified in this standard."
  *
- * The signature half of that sentence is satisfied by `verify`'s catch. The vendored
- * ML-DSA returns `false` for a wrong-length σ, but the vendored SLH-DSA (upstream 0.8.0
- * behaviour, kept) throws, so the catch is load-bearing: removing it would let the throw escape.
+ * The signature half of that sentence is satisfied by `verify`'s catch. Both vendored
+ * verifiers throw for a wrong-length σ (upstream 0.8.0 behaviour: kept for SLH-DSA and
+ * ported onto the vendored ML-DSA), so the catch is load-bearing: removing it would let
+ * the throw escape.
  * The public-key half was not: `requireKey` throws `INVALID_KEY` on a length mismatch, and
  * it runs before the try block, so the rejection never reached the catch.
  *

@@ -58,8 +58,6 @@ describe('F204-10: verify remains output-inert after adding zeroization', () => 
     const sig = dsa.sign(msg, secretKey);
 
     const cases: Array<[string, () => boolean]> = [
-      ['signature too short', () => dsa.verify(new Uint8Array(3), msg, publicKey)],
-      ['signature too long', () => dsa.verify(new Uint8Array(3310), msg, publicKey)],
       ['all-0xff signature', () => dsa.verify(new Uint8Array(3309).fill(0xff), msg, publicKey)],
       ['all-zero signature', () => dsa.verify(new Uint8Array(3309), msg, publicKey)],
       ['tampered c-tilde region', () => dsa.verify(tamper(sig, 0), msg, publicKey)],
@@ -72,6 +70,33 @@ describe('F204-10: verify remains output-inert after adding zeroization', () => 
     for (const [name, run] of cases) {
       expect(run(), name).toBe(false);
     }
+  });
+
+  it('throws on a wrong-length signature (ported from upstream 0.8.0)', () => {
+    // 0.7.1 returned false here; 0.8.0 treats a wrong-length σ as API misuse. The SDK's
+    // verify() in ../../../sign.ts maps the throw back to false (see sign.test.ts and
+    // signature-length.test.ts).
+    const { publicKey } = dsa.keygen();
+    const msg = utf8.encode('msg');
+
+    expect(() => dsa.verify(new Uint8Array(3), msg, publicKey)).toThrow(/signature/);
+    expect(() => dsa.verify(new Uint8Array(3310), msg, publicKey)).toThrow(/signature/);
+    expect(() => dsa.verify(new Uint8Array(0), msg, publicKey)).toThrow(/signature/);
+  });
+
+  it('decodes an owned copy of the signature, leaving the caller buffer intact', () => {
+    const { publicKey, secretKey } = dsa.keygen();
+    const msg = utf8.encode('msg');
+    const sig = dsa.sign(msg, secretKey);
+    const before = Uint8Array.from(sig);
+
+    expect(dsa.verify(sig, msg, publicKey)).toBe(true);
+    expect(sig).toEqual(before);
+    // A failed verification must not touch the caller's buffer either.
+    const bad = tamper(sig, 1000, 0xff);
+    const badBefore = Uint8Array.from(bad);
+    expect(dsa.verify(bad, msg, publicKey)).toBe(false);
+    expect(bad).toEqual(badBefore);
   });
 });
 
@@ -158,5 +183,11 @@ describe('F204-10: the zeroization is on every exit path in the source', () => {
     expect(body).not.toMatch(/cleanBytes\([^)]*\bcTilde\b/);
     expect(body).not.toMatch(/cleanBytes\([^)]*\bpublicKey\b/);
     expect(body).not.toMatch(/cleanBytes\([^)]*\bsig\b/);
+
+    // Ported from upstream 0.8.0: σ is length-checked with a throw and decoded from a copy.
+    expect(body).toContain("abytes(sig, sigCoder.bytesLen, 'signature')");
+    expect(body).toContain('const sigCopy = copyBytes(sig)');
+    expect(body).toContain('sigCoder.decode(sigCopy)');
+    expect(body).not.toContain('sigCoder.decode(sig)');
   });
 });
