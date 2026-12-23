@@ -80,6 +80,21 @@ When upgrading `@noble/post-quantum`, re-vendor rather than hand-merge:
 `packages/core/scripts/check-vendor-drift.mjs` checks the digests above against a fresh
 copy of upstream at the version in this file.
 
+### Upstream 0.8.1 reviewed: no applicable security fixes (2026-12-23)
+
+`@noble/post-quantum` 0.8.1 was compared with 0.8.0 for `slh-dsa.ts` and `utils.ts`. The
+source was taken from `npm pack`. None of the security changes applies to the vendored
+copies, so nothing was ported and no file changed. The vendored ML-DSA copy is covered in
+`../ml-kem/NOTICE.md`.
+
+| File         | Speed changes in 0.8.1                                                                               | Hardening in 0.8.1                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Applies here |
+| ------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `slh-dsa.ts` | Bit-interleaved Keccak and a self-contained SHA-256 engine, a shared `signCore`, top-layer shortcuts | Output-length checks and `aobject`/`checkOptKeys` belong to the new `createSlhDsa` API for custom hash instantiations, which is not vendored. The `1 <= b <= 25` bound in `base2b`, W = 4/8 and the 22-bit key pair address serve the experimental SP 800-230 parameter sets; with FIPS 205 parameters `b` never exceeds 14. `Object.freeze` is applied to constants that are not exported. The 0.8.0 `clean()` paths already wipe all of their state; the new wipes cover buffers that exist only in the rewrite | No           |
+| `utils.ts`   | —                                                                                                    | Documentation only, and `cleanBytes` now ignores `undefined` entries                                                                                                                                                                                                                                                                                                                                                                                                                                              | No           |
+
+The SP 800-230 parameter sets were deliberately left out. The version and digests above
+still describe the 0.8.0 copy.
+
 ## License
 
 The following applies to `slh-dsa.ts` and `utils.ts` in this directory.
