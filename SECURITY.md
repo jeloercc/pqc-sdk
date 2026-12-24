@@ -76,7 +76,7 @@ than a self-assessed JS library — see the threat model below for what
 So you can assess whether the SDK fits your case:
 
 - `@noble/post-quantum` has no independent audit yet. Its most recent
-  self-audit (Apr 2026) covered 0.6.1; we now pin 0.8.0, the vendored
+  self-audit (Apr 2026) covered 0.6.1; we now pin 0.8.1, the vendored
   ML-KEM and ML-DSA copies are 0.7.1, and the vendored SLH-DSA copy is 0.8.0.
   All post-date that self-audit.
 - As with any JavaScript implementation, there are no strict constant-time
@@ -108,7 +108,7 @@ So you can assess whether the SDK fits your case:
   the SDK can fully close.
 
 - **X-Wing reports an RNG failure during X25519 scalar blinding with the
-  wrong error.** `@noble/curves` (2.3.0 and later; we pin 2.5.0) blinds every
+  wrong error.** `@noble/curves` (2.3.0 and later; we pin 2.5.2) blinds every
   X25519 base-point multiplication with 16 fresh random bytes. If the
   platform RNG fails at that draw, X-Wing `pqc.keys.generate` throws the
   host's raw error, `pqc.encrypt` / `pqc.encryptStream` report
