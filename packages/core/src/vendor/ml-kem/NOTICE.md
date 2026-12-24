@@ -152,6 +152,23 @@ Not taken either: the speed rewrites (upstream 22dfa0a and 657afad) and anything
 `../ml-dsa/__tests__/verify-zeroization.test.ts` and `../../signature-length.test.ts`
 cover the fixes. The version and digests above still describe the 0.7.1 starting point.
 
+### Upstream 0.8.1 reviewed: no applicable security fixes (2026-12-23)
+
+`@noble/post-quantum` 0.8.1 was compared with 0.8.0 for the files this notice covers:
+`ml-kem.ts`, `_crystals.ts`, `utils.ts` and `../ml-dsa/ml-dsa.ts`. The source was taken
+from `npm pack`. None of the security changes applies to the vendored copies, so nothing
+was ported and no file changed.
+
+| File           | Speed changes in 0.8.1                                                                                       | Hardening in 0.8.1                                                                                                                                           | Applies here                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `ml-kem.ts`    | Bit-interleaved Keccak sponge (new `_hashes.ts`), one scratch slab per operation, a shared `decapsCore`      | Validation and wiping as in 0.8.0. Only addition: `H(ek)`, which is public, is wiped, in buffers that exist only in the rewrite                              | No                                              |
+| `ml-dsa.ts`    | The same sponge, one scratch slab, fused norm checks, helpers split per parameter set. `verify` is unchanged | None. The ETA/GAMMA parameter checks in `getDilithium` are removed, which relaxes validation. A new comment states that the NTT and matrix paths use float64 | No. The vendored copy is integer-only (F204-13) |
+| `_crystals.ts` | —                                                                                                            | No change                                                                                                                                                    | —                                               |
+| `utils.ts`     | —                                                                                                            | Documentation only, and `cleanBytes` now ignores `undefined` entries                                                                                         | No                                              |
+
+The version and digests above still describe the 0.7.1 starting point. The 0.8.0 fixes
+carried onto it are listed in the section above.
+
 ## License
 
 The following applies to `ml-kem.ts`, `_crystals.ts` and `utils.ts` in this directory.
