@@ -1,5 +1,12 @@
 # @pqc-sdk/mcp-server
 
+## 0.6.2
+
+### Patch Changes
+
+- Updated dependencies [bb841c5]
+  - @pqc-sdk/core@0.14.1
+
 ## 0.6.1
 
 ### Patch Changes
