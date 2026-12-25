@@ -1,5 +1,12 @@
 # @pqc-sdk/langchain
 
+## 0.5.3
+
+### Patch Changes
+
+- Updated dependencies [85cde1b]
+  - @pqc-sdk/core@0.14.2
+
 ## 0.5.2
 
 ### Patch Changes

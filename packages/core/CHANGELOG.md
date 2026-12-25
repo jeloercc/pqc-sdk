@@ -1,5 +1,15 @@
 # @pqc-sdk/core
 
+## 0.14.2
+
+### Patch Changes
+
+- 85cde1b: Update `@noble/hashes` to 2.5.1, `@noble/curves` to 2.5.2 and `@noble/post-quantum`
+  to 0.8.1 (exact in core, `^2.5.1` for `@noble/hashes` in mcp-server). They are the
+  copies that `@noble/post-quantum` 0.8.1 pins, so a consumer's tree still carries one
+  version of each. The vendored ML-KEM, ML-DSA and SLH-DSA code is unchanged, and keys,
+  ciphertexts, signatures and the known-answer vectors are identical.
+
 ## 0.14.1
 
 ### Patch Changes
