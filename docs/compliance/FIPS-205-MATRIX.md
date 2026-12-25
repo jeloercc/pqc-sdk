@@ -3,12 +3,12 @@
 **Object of assessment:** `@pqc-sdk/core` @ `0.12.2`, commit `c09fc59`, branch `main`
 **Normative document:** FIPS 205, _Stateless Hash-Based Digital Signature Standard_
 (NIST, 13 August 2024)
-**Primitive provider:** `@noble/post-quantum@0.8.0` (exact pin) — exports all 12 parameter
+**Primitive provider:** `@noble/post-quantum@0.8.1` (exact pin since 2026-12-24; provider line references below are to `0.8.0`) — exports all 12 parameter
 sets; the SDK registers **one**, `slh_dsa_sha2_128s`. Since 2026-12-20 that set resolves to
 a copy of the provider's `slh-dsa.ts` vendored into `packages/core/src/vendor/slh-dsa/` with
 two FIPS 205 corrections (§1.3, §3.14); until then it was imported unmodified. Hashing runs on
-`@noble/hashes@2.5.0`, which the provider pins exactly and `@pqc-sdk/core` now pins too
-(§3.13)
+`@noble/hashes@2.5.1`, which the provider pins exactly and `@pqc-sdk/core` now pins too
+(§3.13; `2.5.0` until 2026-12-24)
 **Assessment dates:** 2026-09-08 (registry pass — Phase 1); 2026-09-09 (scope-decision
 recording — see §1.3, §4.3); 2026-12-03 (rationale re-check against `@pqc-sdk/core` @
 `0.12.2`, commit `105ba27` — decision reopened, see §1.3, §4.3); 2026-12-05 (applicability
@@ -696,6 +696,14 @@ SLH-DSA (vendored since §3.14) all read the same `@noble/hashes`. The table abo
 before that change. A later provider bump that pins another exact version would re-open the
 split.
 
+**Kept 2026-12-24.** `@noble/post-quantum@0.8.1` pins `@noble/curves` `2.5.2` and
+`@noble/hashes` `2.5.1`; `@pqc-sdk/core` pins the same versions and `langchain` and `mcp-server` require
+`^2.5.1`, so the lockfile still holds one copy of each. The `@noble/hashes` files cited in §3.12
+(`sha2.js`, `_md.js`, `_u64.js`, `hmac.js`) are byte-identical in `2.5.0` and
+`2.5.1`, so those line references hold. `sha3.js` changed: the bit-interleaved Keccak
+permutation now takes its scratch buffer from the caller; SHAKE and SHA3 outputs are unchanged
+and the vendored code's `keccakP` import is still exported.
+
 No claim is made that the duplication was a defect in either package: it was the pinning
 policy working as designed. It is recorded because it decides which source a reader must open
 to check a hashing claim in this document.
@@ -903,3 +911,4 @@ not skip these steps or shorten this list.
 | 2026-12-18 | SDK closes the SDK part of F205-03: `keys.generate` wipes the seed it draws and `sign` wipes the encoding of a string message (`sdk-copies-wipe.test.ts`). F205-03 stays `NONCONFORMING`, now `Provider` only (`PRFmsg` tail, `Hmsg` output, verify buffers); counts unchanged. The same seed wipe benefits ML-KEM and ML-DSA key generation, whose matrices were not re-read.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | 2026-12-20 | `slh-dsa.ts` and its `utils.ts` vendored from `@noble/post-quantum@0.8.0` into `packages/core/src/vendor/slh-dsa/` (NOTICE with pristine sha256) and `slh-dsa-sha2-128s` wired to the copy. F205-03 closed: PRFmsg tail, Hmsg output, inner digest and MGF1 seed, verify's M′ and buffers wiped in the vendored code, and `verify` wipes its encoding of a string message in the SDK → `CONFORMING`. F205-06: the six `slh-dsa.js` sites made integer-only; stays `NONCONFORMING`, now only for `@noble/hashes`. Tests failing first, then passing; ACVP groups pass on the vendored copy. Counts: 11 CONFORMING, 1 CONFORMING (delegated), 4 INDETERMINATE, 2 NONCONFORMING. New §3.14; §3.12 marked superseded for the two rows. `FIPS_ALGORITHMS` unchanged.                                                                                                                                                                                                                                                        |
 | 2026-12-20 | `verify` returns `false` for a context over 255 bytes, for every signature algorithm (FIPS 205 Algorithms 24/25 step 1); `sign` still throws `INVALID_CONTEXT`. F205-14 → `CONFORMING`. F205-05: the absence of a private-key-possession check is documented in `SECURITY.md`; row stays `INDETERMINATE`. Tests failing first, then passing. Counts: 12 CONFORMING, 1 CONFORMING (delegated), 4 INDETERMINATE, 1 NONCONFORMING (F205-06, `@noble/hashes`). New §3.15. `FIPS_ALGORITHMS` unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 2026-12-24 | Dependency update, no row status changed: `@pqc-sdk/core` now pins `@noble/post-quantum` `0.8.1`, `@noble/curves` `2.5.2` and `@noble/hashes` `2.5.1`. SLH-DSA-SHA2-128s runs on the vendored copy, which is unchanged; the `@noble/hashes` files cited in §3.12 are byte-identical in 2.5.1 (§3.13). The ACVP vectors and the byte-for-byte comparison with the provider's SLH-DSA (now 0.8.1) pass.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |

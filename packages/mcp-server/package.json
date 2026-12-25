@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "@noble/hashes": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
     "@pqc-sdk/core": "workspace:*"
   },
   "devDependencies": {
