@@ -32,7 +32,7 @@ import process from 'node:process';
 import { URL } from 'node:url';
 import { TextDecoder, TextEncoder } from 'node:util';
 
-import { XWing } from '@noble/post-quantum/hybrid.js';
+import { ml_kem768_x25519 } from '@noble/post-quantum/hybrid.js';
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import { pqc, version } from '@pqc-sdk/core';
 
@@ -122,7 +122,7 @@ const mlKemFixture = await buildFixture(
   0x01,
 );
 
-const xwingMaterial = XWing.keygen(XWING_SEED);
+const xwingMaterial = ml_kem768_x25519.keygen(XWING_SEED);
 const xwingKey = (use, bytes) => ({ algorithm: 'x-wing', use, bytes });
 const xwingFixture = await buildFixture(
   'x-wing',
