@@ -27,7 +27,7 @@ import process from 'node:process';
 import { URL } from 'node:url';
 import { TextDecoder } from 'node:util';
 
-import { XWing } from '@noble/post-quantum/hybrid.js';
+import { ml_kem768_x25519 } from '@noble/post-quantum/hybrid.js';
 import { pqc, version } from '@pqc-sdk/core';
 
 const OUT = (() => {
@@ -44,7 +44,7 @@ const XWING_SEED = new Uint8Array(32).map((_, i) => i);
 
 const PLAINTEXT = 'golden vector v2: this exact message must decrypt forever';
 
-const xwingMaterial = XWing.keygen(XWING_SEED);
+const xwingMaterial = ml_kem768_x25519.keygen(XWING_SEED);
 const key = (use, bytes) => ({ algorithm: 'x-wing', use, bytes });
 
 const xwingPublic = key('public', xwingMaterial.publicKey);
