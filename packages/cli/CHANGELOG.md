@@ -1,5 +1,12 @@
 # @pqc-sdk/cli
 
+## 0.14.2
+
+### Patch Changes
+
+- Updated dependencies [85cde1b]
+  - @pqc-sdk/core@0.14.2
+
 ## 0.14.1
 
 ### Patch Changes
