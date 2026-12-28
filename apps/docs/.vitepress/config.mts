@@ -102,12 +102,13 @@ export default defineConfig({
         items: [
           { text: 'Runtime compatibility', link: '/compatibility' },
           {
-            text: 'FIPS compliance self-assessment',
+            text: 'Compliance self-assessment',
             link: '/compliance/',
             items: [
               { text: 'FIPS 203 (ML-KEM)', link: '/compliance/fips-203' },
               { text: 'FIPS 204 (ML-DSA)', link: '/compliance/fips-204' },
               { text: 'FIPS 205 (SLH-DSA)', link: '/compliance/fips-205' },
+              { text: 'CNSA 2.0 (cnsa2 profile)', link: '/compliance/cnsa-2.0' },
             ],
           },
           { text: '@pqc-sdk/core API', link: '/api/', items: typedocSidebar },
