@@ -44,6 +44,14 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@vitest/*'
         update-types: ['version-update:semver-major']
+      # fast-check 5 also needs Node >= 22.12, drops its default export (the
+      # property tests use `import fc from 'fast-check'`) and makes
+      # `fc.assert` return a Promise even for synchronous properties, so a
+      # failing property rejects instead of throwing (#263). Stay on 4.x
+      # while engines and CI include Node 20; move by hand together with
+      # vitest.
+      - dependency-name: fast-check
+        update-types: ['version-update:semver-major']
       # @changesets/cli 3 needs changesets/action v2, and action v1 (what
       # release.yml uses) needs CLI 2 (see the github-actions entry above and
       # .github/workflows/release.yml). Migrate both together, by hand.
