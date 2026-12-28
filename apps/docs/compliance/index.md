@@ -1,4 +1,4 @@
-# FIPS 203/204/205 conformance self-assessment
+# FIPS 203/204/205 and CNSA 2.0 self-assessment
 
 This is the thing that distinguishes this SDK from wrapping
 `@noble/post-quantum` directly: a clause-by-clause self-assessment against
@@ -10,17 +10,23 @@ never a bare pass/fail. A row moves to `CONFORMING` only on the strength of a
 named, executed test; every row cites a file, a line, or a test name as its
 evidence, never a narrative claim alone.
 
+A fourth matrix covers the opt-in `cnsa2` profile against CNSA 2.0. It uses a
+smaller status vocabulary — `cumple` (met, with the test that shows it) or
+`no aplica` (out of scope for a library, with the reason) — and, like the
+others, is not a certification.
+
 These pages are synced from the matrices in the repository's
 [`docs/compliance/`](https://github.com/jeloercc/pqc-sdk/tree/main/docs/compliance)
 directory, which stays the canonical copy — edit there, not here. The
 [README](https://github.com/jeloercc/pqc-sdk#fips-203204205-conformance-self-assessment)
 carries a shorter summary of the same findings.
 
-| Matrix                           | Standard                   | Requirements | Status                                                                 |
-| -------------------------------- | -------------------------- | ------------ | ---------------------------------------------------------------------- |
-| [FIPS 203 (ML-KEM)](./fips-203)  | ML-KEM-768                 | 21           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                                   |
-| [FIPS 204 (ML-DSA)](./fips-204)  | ML-DSA-44/65/87            | 22           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                                   |
-| [FIPS 205 (SLH-DSA)](./fips-205) | SLH-DSA-SHA2-128s (opt-in) | 21           | 1 `NONCONFORMING`; 4 `INDETERMINATE`; 3 `NOT APPLICABLE` (HashSLH-DSA) |
+| Matrix                                   | Standard                                 | Requirements | Status                                                                 |
+| ---------------------------------------- | ---------------------------------------- | ------------ | ---------------------------------------------------------------------- |
+| [FIPS 203 (ML-KEM)](./fips-203)          | ML-KEM-512/768/1024                      | 21           | 0 `NONCONFORMING`; 4 `INDETERMINATE`                                   |
+| [FIPS 204 (ML-DSA)](./fips-204)          | ML-DSA-44/65/87                          | 22           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                                   |
+| [FIPS 205 (SLH-DSA)](./fips-205)         | SLH-DSA-SHA2-128s (opt-in)               | 21           | 1 `NONCONFORMING`; 4 `INDETERMINATE`; 3 `NOT APPLICABLE` (HashSLH-DSA) |
+| [CNSA 2.0 (`cnsa2` profile)](./cnsa-2.0) | ML-KEM-1024, ML-DSA-87, AES-256 (opt-in) | 17           | 9 `cumple`; 8 `no aplica`                                              |
 
 **What was found, and fixed.** Six findings were opened as `NONCONFORMING`
 across the first two matrices and closed by an actual code change: two
@@ -44,6 +50,8 @@ is implemented for one parameter set, SLH-DSA-SHA2-128s, as an explicit
 opt-in; its matrix rows have been evaluated and one remains `NONCONFORMING`,
 so it carries no conformance claim. See the FIPS 205 matrix for the history of the scope decision.
 
-None of the three matrices' row counts should be read as a score. Each
+None of the four matrices' row counts should be read as a score. Each FIPS
 matrix's own §4.1 says so explicitly: an empty `NONCONFORMING` column is not
-a compliance claim, and the rows are not of equal weight.
+a compliance claim, and the rows are not of equal weight. The same holds for
+the CNSA 2.0 matrix: `cumple` rows show that the profile restricts the SDK to
+the CNSA 2.0 algorithms, not that a system using it meets CNSA 2.0.

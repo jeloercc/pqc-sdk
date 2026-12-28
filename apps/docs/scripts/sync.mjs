@@ -1,5 +1,5 @@
-// Copies docs/compatibility.md and the three FIPS compliance matrices — each repo file is
-// the source of truth — to their site pages. Same mechanism for every file: read, prepend an
+// Copies docs/compatibility.md, the three FIPS compliance matrices and the CNSA 2.0 matrix —
+// each repo file is the source of truth — to their site pages. Same mechanism for every file: read, prepend an
 // HTML-comment banner naming the source, write; no other content transformation.
 //
 // The compliance pages additionally get one visible line under their H1 linking back to the
@@ -31,6 +31,11 @@ const files = [
   {
     source: 'docs/compliance/FIPS-205-MATRIX.md',
     target: 'compliance/fips-205.md',
+    visibleBacklink: true,
+  },
+  {
+    source: 'docs/compliance/CNSA-2.0-MATRIX.md',
+    target: 'compliance/cnsa-2.0.md',
     visibleBacklink: true,
   },
 ];
