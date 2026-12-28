@@ -787,7 +787,7 @@ function getDilithium(opts_: TArg<DilithiumOpts>): TRet<DSA> {
       // that are used as bearer tokens ... Intermediate values of the verification algorithm
       // may reveal information about its inputs".
       //
-      // The bindings are hoisted so a `finally` can reach them: verify has six early
+      // The bindings are hoisted so a `finally` can reach them: verify has four early
       // `return false` exits, and zeroization that only runs on the success path would miss
       // exactly the cases an attacker drives. Same shape as `encapsulate` in
       // ../ml-kem/ml-kem.ts, which already wraps its scratch state in try/finally.
@@ -877,7 +877,7 @@ function getDilithium(opts_: TArg<DilithiumOpts>): TRet<DSA> {
         for (const t of z) if (polyChknorm(t, GAMMA1 - BETA)) return false;
         return equalBytes(cTilde, c2);
       } finally {
-        // LOCAL MODIFICATION (F204-10). Runs on every exit, including the six early
+        // LOCAL MODIFICATION (F204-10). Runs on every exit, including the four early
         // `return false` paths and any throw.
         if (t1 !== undefined) cleanBytes(t1);
         if (tr !== undefined) cleanBytes(tr);

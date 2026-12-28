@@ -9,6 +9,7 @@ apps/docs/compatibility.md
 apps/docs/compliance/fips-203.md
 apps/docs/compliance/fips-204.md
 apps/docs/compliance/fips-205.md
+apps/docs/compliance/cnsa-2.0.md
 .wrangler/
 *.log
 *.tsbuildinfo
