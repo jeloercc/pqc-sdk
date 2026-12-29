@@ -359,7 +359,7 @@ narrative claim alone.
 
 - [`FIPS-203-MATRIX.md`](./docs/compliance/FIPS-203-MATRIX.md) — 21 requirements, ML-KEM-512/768/1024
 - [`FIPS-204-MATRIX.md`](./docs/compliance/FIPS-204-MATRIX.md) — 22 requirements, ML-DSA-44/65/87
-- [`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md) — 21 requirements; for the opt-in SLH-DSA-SHA2-128s, 1 `NONCONFORMING`, 4 `INDETERMINATE`, 13 conforming, 3 `NOT APPLICABLE` (HashSLH-DSA)
+- [`FIPS-205-MATRIX.md`](./docs/compliance/FIPS-205-MATRIX.md) — 21 requirements; for the opt-in SLH-DSA-SHA2-128s, 1 `NONCONFORMING`, 3 `INDETERMINATE`, 14 conforming, 3 `NOT APPLICABLE` (HashSLH-DSA)
 
 ### Six NONCONFORMING findings closed
 
