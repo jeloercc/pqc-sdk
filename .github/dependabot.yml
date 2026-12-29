@@ -36,8 +36,9 @@ updates:
       prefix: chore
       include: scope
     ignore:
-      # vitest 5 needs Node >= 22.12; engines (>=20.19) and CI stay on Node 20
-      # (SCORECARD-REVIEW-2026-11, decision D1). `ignore` also applies to
+      # vitest 5 is a breaking major: migrate it by hand (the Node 20 constraint of
+      # SCORECARD-REVIEW-2026-11, decision D1, is gone since engines moved to
+      # >=22.12). `ignore` also applies to
       # security updates, so a fix released only in a new vitest major would
       # not arrive as a pull request.
       - dependency-name: vitest
@@ -47,9 +48,9 @@ updates:
       # fast-check 5 also needs Node >= 22.12, drops its default export (the
       # property tests use `import fc from 'fast-check'`) and makes
       # `fc.assert` return a Promise even for synchronous properties, so a
-      # failing property rejects instead of throwing (#263). Stay on 4.x
-      # while engines and CI include Node 20; move by hand together with
-      # vitest.
+      # failing property rejects instead of throwing (#263). Engines and CI
+      # are on Node >= 22.12 now, but the API changes still need a migration
+      # by hand, together with vitest.
       - dependency-name: fast-check
         update-types: ['version-update:semver-major']
       # @changesets/cli 3 needs changesets/action v2, and action v1 (what
