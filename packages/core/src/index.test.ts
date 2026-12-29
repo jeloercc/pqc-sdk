@@ -30,6 +30,7 @@ describe('@pqc-sdk/core', () => {
     expect(typeof pqc.keys.generate).toBe('function');
     expect(typeof pqc.keys.serialize).toBe('function');
     expect(typeof pqc.keys.deserialize).toBe('function');
+    expect(typeof pqc.keys.checkSecretKey).toBe('function');
     expect(typeof pqc.encrypt).toBe('function');
     expect(typeof pqc.decrypt).toBe('function');
     expect(typeof pqc.sign).toBe('function');

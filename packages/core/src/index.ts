@@ -1,3 +1,4 @@
+import { checkSecretKey } from './check-secret-key.js';
 import { encrypt, decrypt } from './encrypt.js';
 import { deserialize, generate, serialize } from './keys.js';
 import { createProfileApi } from './profile.js';
@@ -30,6 +31,7 @@ export {
   generate,
   serialize,
   deserialize,
+  checkSecretKey,
   encryptStream,
   decryptStream,
   collectDecryptStream,
@@ -159,7 +161,7 @@ export {
  * property one-shot `decrypt` does not.
  */
 export const pqc = {
-  keys: { generate, serialize, deserialize },
+  keys: { generate, serialize, deserialize, checkSecretKey },
   encrypt,
   decrypt,
   encryptStream,

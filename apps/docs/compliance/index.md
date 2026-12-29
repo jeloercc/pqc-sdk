@@ -25,7 +25,7 @@ carries a shorter summary of the same findings.
 | ---------------------------------------- | ---------------------------------------- | ------------ | ---------------------------------------------------------------------- |
 | [FIPS 203 (ML-KEM)](./fips-203)          | ML-KEM-512/768/1024                      | 21           | 0 `NONCONFORMING`; 4 `INDETERMINATE`                                   |
 | [FIPS 204 (ML-DSA)](./fips-204)          | ML-DSA-44/65/87                          | 22           | 0 `NONCONFORMING`; 3 `INDETERMINATE`                                   |
-| [FIPS 205 (SLH-DSA)](./fips-205)         | SLH-DSA-SHA2-128s (opt-in)               | 21           | 1 `NONCONFORMING`; 4 `INDETERMINATE`; 3 `NOT APPLICABLE` (HashSLH-DSA) |
+| [FIPS 205 (SLH-DSA)](./fips-205)         | SLH-DSA-SHA2-128s (opt-in)               | 21           | 1 `NONCONFORMING`; 3 `INDETERMINATE`; 3 `NOT APPLICABLE` (HashSLH-DSA) |
 | [CNSA 2.0 (`cnsa2` profile)](./cnsa-2.0) | ML-KEM-1024, ML-DSA-87, AES-256 (opt-in) | 17           | 9 `cumple`; 8 `no aplica`                                              |
 
 **What was found, and fixed.** Six findings were opened as `NONCONFORMING`
