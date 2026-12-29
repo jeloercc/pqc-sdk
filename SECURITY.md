@@ -214,10 +214,13 @@ is a runtime dependency of a published package.
 ### Release pipeline
 
 `.github/workflows/release.yml` is split so that code installed from
-dependencies never runs where an OIDC token can be requested. The job that
-publishes (`publish`) is the only one with `id-token: write`; it installs
+dependencies never runs where an OIDC token can be requested. Two jobs have
+`id-token: write`. `publish` publishes to npm with provenance; it installs
 nothing and runs only checked-in Node code (`scripts/publish-release.mjs`) with
-the `npm` and `gh` already on the runner. Jobs that install dependencies and run
+the `npm` and `gh` already on the runner. `attest-sbom` signs the SBOMs; it
+runs only `gh`, `curl`, `jq` and `openssl` from the runner and
+`actions/attest` (pinned by commit), and its other permissions are
+`attestations: write` and read access. Jobs that install dependencies and run
 their code (`version-pr`, `build`, `sbom`) cannot request an OIDC token.
 
 Two limits remain, and are stated here rather than assumed away:
@@ -241,6 +244,36 @@ Two limits remain, and are stated here rather than assumed away:
   the last released commit (the copy in the tree being released only when that
   commit has none, as for the first release after it was added). It does not
   read changelog text, and it does not replace the maintainer's review.
+
+### Verifying a release
+
+Each npm package is published with npm provenance (SLSA v1), and `npm audit
+signatures` checks it for an installed tree.
+
+Each GitHub release also carries the package's CycloneDX SBOM
+(`<package>-<version>.cdx.json`) and, from the first release after this was
+added, a Sigstore bundle for it (`<package>-<version>.cdx.json.sigstore.json`).
+The release job signs each SBOM with a keyless attestation from its own GitHub
+OIDC identity; no long-lived key exists. The attestation's subject is the
+package tarball exactly as npm serves it (checked against npm's integrity hash
+before signing), and its predicate is the SBOM. To verify, for example
+`@pqc-sdk/core@0.15.0`:
+
+```bash
+npm pack @pqc-sdk/core@0.15.0            # pqc-sdk-core-0.15.0.tgz, byte-identical to npm's
+gh attestation verify pqc-sdk-core-0.15.0.tgz \
+  --repo jeloercc/pqc-sdk \
+  --signer-workflow jeloercc/pqc-sdk/.github/workflows/release.yml \
+  --predicate-type https://cyclonedx.org/bom
+```
+
+`gh attestation verify` checks the Sigstore signature, that the signing
+certificate was issued to `release.yml` in this repository, and that the
+tarball's SHA-256 is the attested subject. To check offline, against the bundle
+attached to the release instead of the GitHub attestations API, add
+`--bundle pqc-sdk-core-0.15.0.cdx.json.sigstore.json`. Add `--format json` to read
+the signed SBOM (`verificationResult.statement.predicate`) and compare it with
+the `.cdx.json` asset.
 
 Published tarballs include source maps (`*.js.map` / `*.cjs.map`) — expected for
 this MIT project, noted here so it is a conscious choice.
