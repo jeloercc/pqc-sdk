@@ -65,7 +65,7 @@ Scorecard's per-check risk and is listed separately in the next table.
 | SC-L2 | Low    | CI                   | No SAST tool that Scorecard recognizes runs on commits                                       | Resolved |
 | SC-L3 | Low    | Supply chain         | No automated dependency update tool is configured                                            | Resolved |
 | SC-L4 | Low    | Governance           | Changes reach `main` without review by a second person                                       | Open     |
-| SC-I1 | Info   | Release integrity    | GitHub release assets (the SBOMs) are not signed                                             | Open     |
+| SC-I1 | Info   | Release integrity    | GitHub release assets (the SBOMs) are not signed                                             | Resolved |
 | SC-I2 | Info   | CI                   | Five version PRs were merged with no CI check run on their head commit                       | Open     |
 | SC-I3 | Info   | Governance           | No OpenSSF Best Practices badge                                                              | Open     |
 | SC-I4 | Info   | Governance           | Scorecard finds contributors from no organization                                            | Open     |
@@ -319,6 +319,19 @@ verify that it came from the release job.
 **Suggested fix (decision D3):** optionally sign each SBOM in the release job
 (for example a Sigstore bundle, `.sigstore.json`) and attach the signature next
 to it. This touches the release pipeline.
+
+**Resolved 2026-12-29 (decision D3: sign).** `release.yml` has an `attest-sbom`
+job (`actions/attest`, pinned by commit). For each published package it signs a
+keyless Sigstore attestation, using the run's GitHub OIDC identity. The
+attestation's subject is the npm tarball, checked against npm's integrity hash,
+and its predicate is the CycloneDX SBOM. The job's permissions are
+`id-token: write`, `attestations: write` and read access. It installs nothing,
+and `publish` and npm provenance are unchanged. `attach-sbom` attaches the
+bundle next to each SBOM as `<package>-<version>.cdx.json.sigstore.json`, one of
+the extensions Signed-Releases looks for. Verification is described in
+`SECURITY.md`, "Verifying a release" (`gh attestation verify`). Releases made
+before the change keep their unsigned SBOMs, so the score can only rise as new
+releases replace them among the five most recent.
 
 ### [Info][CI] SC-I2 — Five version PRs merged without a CI check run
 
