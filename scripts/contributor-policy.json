@@ -13,5 +13,5 @@
   "maxPrCommits": 250,
   "statusCreatorId": 41898282,
   "actionsAppId": 15368,
-  "requiredChecks": ["ci (node 20)", "ci (node 24)", "bench"]
+  "requiredChecks": ["ci (node 22)", "ci (node 24)", "bench"]
 }

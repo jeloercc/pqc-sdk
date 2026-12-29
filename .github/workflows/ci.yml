@@ -17,11 +17,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 20.19 is the engines floor (EOL, but still supported); 24 is what releases use.
-        node-version: ['20.19', 24]
-    # The floor keeps the check name "ci (node 20)": the branch ruleset and
-    # scripts/contributor-policy.json require it by that name.
-    name: ci (node ${{ matrix.node-version == '20.19' && '20' || matrix.node-version }})
+        # 22.12 is the engines floor; 24 is what releases use.
+        node-version: ['22.12', 24]
+    # The floor is named "ci (node 22)": the branch ruleset and
+    # scripts/contributor-policy.json require the checks by name.
+    name: ci (node ${{ matrix.node-version == '22.12' && '22' || matrix.node-version }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +72,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20.19'
+          node-version: '22.12'
           cache: pnpm
 
       - name: Install dependencies

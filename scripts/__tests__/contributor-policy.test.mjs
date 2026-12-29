@@ -43,7 +43,7 @@ const policy = {
   maxPrCommits: 250,
   statusCreatorId: 1003,
   actionsAppId: 1004,
-  requiredChecks: ['ci (node 20)', 'ci (node 24)', 'bench'],
+  requiredChecks: ['ci (node 22)', 'ci (node 24)', 'bench'],
 };
 const author = { name: 'Maintainer', email: 'maintainer@example.test' };
 const commit = () => ({

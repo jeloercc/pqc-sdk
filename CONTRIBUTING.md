@@ -26,7 +26,7 @@ project has not had and does not claim.
 
 ## Running the repo
 
-Requirements: Node 20.19+ / 22.12+ and pnpm (the exact version is in the `packageManager`
+Requirements: Node 22.12+ and pnpm (the exact version is in the `packageManager`
 field of `package.json`; `corepack enable` is enough).
 
 ```bash
@@ -104,7 +104,7 @@ treated as an additional author; the actual commit author still must be permitte
 The first PR installing these controls needs manual owner-attribution review with
 the existing required CI. After the workflow is on main, verify its status on the
 PR head and its source before separately authorizing the new required context.
-Do not enable a missing check or weaken the existing Node 20/24 requirements.
+Do not enable a missing check or weaken the existing Node 22/24 requirements.
 Review the applicable Actions event policies before activation. If an event policy
 blocks this workflow, stop and revise the integration plan; do not automatically
 add a policy exception or require a status that cannot run.
