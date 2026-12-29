@@ -1,5 +1,17 @@
 # @pqc-sdk/langchain
 
+## 0.6.0
+
+### Minor Changes
+
+- 029659c: Require Node.js 22.12 or later (`engines.node` is now `>=22.12.0`). Node 20 reached end of life and is no longer tested.
+
+### Patch Changes
+
+- Updated dependencies [5ca95c9]
+- Updated dependencies [029659c]
+  - @pqc-sdk/core@0.15.0
+
 ## 0.5.3
 
 ### Patch Changes
