@@ -16,9 +16,15 @@
  * Shared by scripts/release-sbom.mjs and the attest-published-release
  * workflow, so a release signed later carries the serial number a release-time
  * SBOM would have had.
+ *
+ * As a command, `node scripts/sbom-serial.mjs <file> <name> <version>` adds
+ * the serial number to an SBOM file in place (see completeSbomFile).
  */
 
 import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // RFC 9562 §6.6 (formerly RFC 4122 Appendix C): the URL namespace.
 export const URL_NAMESPACE = '6ba7b811-9dad-11d1-80b4-00c04fd430c8';
@@ -96,4 +102,33 @@ export function withSerialNumber(bom, name, version) {
 /** The SBOM as the release writes it: two-space JSON, no trailing newline. */
 export function serializeSbom(bom) {
   return JSON.stringify(bom, null, 2);
+}
+
+const NAME_RE = /^@pqc-sdk\/[a-z0-9][a-z0-9-]*$/;
+const VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/;
+
+/**
+ * Adds the deterministic serial number to the SBOM in `file`, in place, for an
+ * `@pqc-sdk/*` package `name` at `version`. Returns the serial number.
+ */
+export function completeSbomFile(file, name, version) {
+  if (!NAME_RE.test(name)) throw new Error(`not an @pqc-sdk package name: ${name}`);
+  if (!VERSION_RE.test(version)) throw new Error(`not a semver version: ${version}`);
+  const bom = withSerialNumber(JSON.parse(readFileSync(file, 'utf8')), name, version);
+  writeFileSync(file, serializeSbom(bom));
+  return bom.serialNumber;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const args = process.argv.slice(2);
+  if (args.length !== 3) {
+    console.error('usage: node scripts/sbom-serial.mjs <file> <name> <version>');
+    process.exit(2);
+  }
+  try {
+    console.log(completeSbomFile(...args));
+  } catch (error) {
+    console.error(`sbom-serial: ${error.message}`);
+    process.exit(1);
+  }
 }

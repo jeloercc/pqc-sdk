@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   attestProblems,
+  completeSbomFile,
   sbomSerialNumber,
   serializeSbom,
   URL_NAMESPACE,
@@ -128,4 +134,64 @@ test('withSerialNumber refuses a document that is not CycloneDX', () => {
   const noSpec = { ...releasedSbom() };
   delete noSpec.specVersion;
   assert.throws(() => withSerialNumber(noSpec, '@pqc-sdk/core', '0.15.0'), /specVersion/);
+});
+
+const script = fileURLToPath(new URL('../sbom-serial.mjs', import.meta.url));
+
+function withTempSbom(content, fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'sbom-serial-'));
+  try {
+    const file = join(dir, 'pqc-sdk-core-0.15.0.cdx.json');
+    writeFileSync(file, content);
+    return fn(file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('completeSbomFile completes a released SBOM file in place, as the release writes it', () => {
+  withTempSbom(serializeSbom(releasedSbom()), (file) => {
+    const serial = completeSbomFile(file, '@pqc-sdk/core', '0.15.0');
+    assert.equal(serial, sbomSerialNumber('@pqc-sdk/core', '0.15.0'));
+    const written = readFileSync(file, 'utf8');
+    assert.equal(
+      written,
+      serializeSbom(withSerialNumber(releasedSbom(), '@pqc-sdk/core', '0.15.0')),
+    );
+    assert.deepEqual(attestProblems(JSON.parse(written)), []);
+  });
+});
+
+test('completeSbomFile rejects names outside @pqc-sdk and versions that are not semver', () => {
+  withTempSbom(serializeSbom(releasedSbom()), (file) => {
+    assert.throws(() => completeSbomFile(file, 'left-pad', '0.15.0'), /package name/);
+    assert.throws(() => completeSbomFile(file, '@pqc-sdk/core', 'v0.15.0'), /semver/);
+    assert.throws(() => completeSbomFile(file, '@pqc-sdk/core', '0.15'), /semver/);
+    assert.equal(readFileSync(file, 'utf8'), serializeSbom(releasedSbom()), 'file untouched');
+  });
+});
+
+test('the command completes the file and prints the serial number', () => {
+  withTempSbom(serializeSbom(releasedSbom()), (file) => {
+    const run = spawnSync(process.execPath, [script, file, '@pqc-sdk/core', '0.15.0'], {
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout.trim(), sbomSerialNumber('@pqc-sdk/core', '0.15.0'));
+    assert.deepEqual(attestProblems(JSON.parse(readFileSync(file, 'utf8'))), []);
+  });
+});
+
+test('the command fails without touching the file for the wrong package', () => {
+  withTempSbom(serializeSbom(releasedSbom()), (file) => {
+    const run = spawnSync(process.execPath, [script, file, '@pqc-sdk/cli', '0.15.0'], {
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /main component/);
+    assert.equal(readFileSync(file, 'utf8'), serializeSbom(releasedSbom()));
+  });
+  const usage = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+  assert.equal(usage.status, 2);
+  assert.match(usage.stderr, /usage/);
 });
