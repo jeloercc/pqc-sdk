@@ -22,7 +22,9 @@
  *      installed as npm 7+ does by default (some transitive dependencies
  *      have required peers). A package's own peer that is also one of its
  *      devDependencies is resolved as dev and omitted from the SBOM;
- *   4. run @cyclonedx/cyclonedx-npm with the package as the main component;
+ *   4. run @cyclonedx/cyclonedx-npm with the package as the main component,
+ *      then add the deterministic `serialNumber` (scripts/sbom-serial.mjs) that
+ *      `--output-reproducible` leaves out and `actions/attest` requires;
  *   5. upload `<scope>-<name>-<version>.cdx.json` to that release.
  *
  * Every npm call in steps 2 and 3 uses a fresh cache and --prefer-online.
@@ -42,11 +44,13 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+
+import { serializeSbom, withSerialNumber } from './sbom-serial.mjs';
 
 // Exact version: the generator is part of the release pipeline.
 const CYCLONEDX_NPM = '@cyclonedx/cyclonedx-npm@6.0.1';
@@ -198,6 +202,10 @@ async function sbomFor({ name, version }, workspace) {
       ],
       pkgDir,
     );
+    // The generator validated the document; the serial number keeps it valid
+    // and makes it acceptable to actions/attest (attest-sbom in release.yml).
+    const bom = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(file, serializeSbom(withSerialNumber(bom, name, version)));
     return file;
   } finally {
     rmSync(work, { recursive: true, force: true });
