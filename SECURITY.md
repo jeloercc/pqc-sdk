@@ -221,7 +221,9 @@ the `npm` and `gh` already on the runner. `attest-sbom` signs the SBOMs; it
 runs only `gh`, `curl`, `jq` and `openssl` from the runner and
 `actions/attest` (pinned by commit), and its other permissions are
 `attestations: write` and read access. Jobs that install dependencies and run
-their code (`version-pr`, `build`, `sbom`) cannot request an OIDC token.
+their code (`version-pr`, `build`, `sbom`) cannot request an OIDC token. The
+manual `attest-published-release.yml` (below) follows the same split: only its
+`attest` job has `id-token: write`, and it installs nothing.
 
 Two limits remain, and are stated here rather than assumed away:
 
@@ -274,6 +276,62 @@ attached to the release instead of the GitHub attestations API, add
 `--bundle pqc-sdk-core-0.15.0.cdx.json.sigstore.json`. Add `--format json` to read
 the signed SBOM (`verificationResult.statement.predicate`) and compare it with
 the `.cdx.json` asset.
+
+#### Signing a release that is already published
+
+The 0.15.0 releases (`core` and `cli` 0.15.0, `langchain` 0.6.0, `mcp-server`
+0.7.0) were published without a signature. Their SBOMs had no `serialNumber`,
+which `actions/attest` requires. Release SBOMs now get a deterministic one
+(`scripts/sbom-serial.mjs`: a UUIDv5 of `pkg:npm/<name>@<version>`), so the
+same package and version always get the same SBOM.
+
+A maintainer can sign a release like these later with
+`.github/workflows/attest-published-release.yml`. Run it from `main`, under
+Actions, "Attest published release", "Run workflow". Give either `package` and
+`version`, for example `@pqc-sdk/core` and `0.15.0`, or `tag`, for example
+`@pqc-sdk/core@0.15.0`; one run signs one release. With the GitHub CLI:
+
+```bash
+gh workflow run attest-published-release.yml --repo jeloercc/pqc-sdk --ref main \
+  -f package=@pqc-sdk/core -f version=0.15.0
+```
+
+The run never publishes to npm and never creates, moves or deletes a tag. It
+runs four jobs:
+
+1. **`resolve`** checks that the input is an `@pqc-sdk/*` tag with a semver
+   version, that the GitHub release exists and is not a draft, and that npm has
+   the version. If the release already has a `<package>-<version>.cdx.json`, a
+   workflow must have uploaded it (`github-actions[bot]`). An SBOM uploaded by a
+   person is not signed.
+2. **`sbom`** downloads that SBOM and checks it against the asset's SHA-256
+   digest, then adds the deterministic `serialNumber` and changes nothing else.
+   If the release has no SBOM, it generates one from the release tag with that
+   tag's `scripts/release-sbom.mjs`, as `release.yml` does. This is the only job
+   that may install dependencies, and it is read-only.
+3. **`attest`** downloads the tarball from npm, checks it against npm's
+   integrity hash and signs it with `actions/attest` (pinned by commit), using
+   the SBOM as the predicate. It is the only job with `id-token: write`, and it
+   installs nothing.
+4. **`attach`** replaces the release's `.cdx.json` with the completed SBOM and
+   attaches `<package>-<version>.cdx.json.sigstore.json` next to it. It then
+   checks that the uploaded assets match the files that were signed.
+
+Verify the result as above, naming this workflow as the signer:
+
+```bash
+npm pack @pqc-sdk/core@0.15.0
+gh attestation verify pqc-sdk-core-0.15.0.tgz \
+  --repo jeloercc/pqc-sdk \
+  --signer-workflow jeloercc/pqc-sdk/.github/workflows/attest-published-release.yml \
+  --source-ref refs/heads/main \
+  --predicate-type https://cyclonedx.org/bom
+```
+
+The bundle (`--bundle pqc-sdk-core-0.15.0.cdx.json.sigstore.json`) and
+`--format json` work the same way. The signed SBOM must be identical to the
+release's `.cdx.json` asset after the run. Apart from `serialNumber`, it must
+also be identical to the asset that was attached at release time.
 
 Published tarballs include source maps (`*.js.map` / `*.cjs.map`) — expected for
 this MIT project, noted here so it is a conscious choice.
