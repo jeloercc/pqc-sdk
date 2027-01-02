@@ -280,6 +280,29 @@ reasoning behind TLS `X25519MLKEM768`, Signal's PQXDH, and the BSI/ANSSI
 hybrid recommendations. Use `ml-kem-768` when FIPS certification scope or
 binary size dominate.
 
+**The post-quantum half does the post-quantum work.** In `x-wing` the
+post-quantum security rests on ML-KEM-768; the X25519 half is classical, so
+it adds no post-quantum security. It only helps if ML-KEM-768 is
+broken, which is the point made above. The
+[USG Follow-Up Joint Statement on Post Quantum Cryptography](https://www.cisa.gov/news-events/news/usg-follow-up-joint-statement-post-quantum-cryptography)
+(30 December 2026, from ODNI, ONCD, NSA, CISA and NIST) lists, among the
+things to migrate on an accelerated timeline, "Cryptography based on Prime Field
+Elliptic Curves other than P-384 or P-521 (such as EC DH P-256, EC DSA P-256, or
+Ed25519)". The statement does not name X25519. In our own reading, X25519 is the
+same kind of elliptic-curve cryptography, and the same concern applies to it.
+
+The statement does not mention hybrids; what follows is our own recommendation.
+For sensitive data, prefer a pure post-quantum choice: the `cnsa2` profile
+below (ML-KEM-1024 and ML-DSA-87), or `ml-kem-768` / `ml-dsa-65` or higher used
+alone. Only the `cnsa2` profile selects the CNSA 2.0 parameter sets;
+`ml-kem-768` and `ml-dsa-65` are not CNSA 2.0 parameter sets. The statement says
+that national security systems owners should migrate to CNSA 2.0 (or to CNSA 1.0
+until that is possible in their environment). This changes no default: `x-wing`
+remains the default for the reasons above, and the recommendation is for
+sensitive data, not a claim that the default is unsuitable in general. The
+statement names no deadline. This SDK imposes no requirement of its own; whether
+the statement applies to your system is for the system owner to decide.
+
 **CNSA 2.0 profile.** The defaults are not CNSA 2.0 choices. One option selects
 the parameter sets CNSA 2.0 specifies (ML-KEM-1024 for key establishment,
 ML-DSA-87 for signatures) and refuses everything else:
@@ -439,7 +462,15 @@ await pqc.verify('release v1.2.3', signature, signer.publicKey); // true
 ```
 
 It is opt-in, `ml-dsa-65` stays the recommended default, and it carries no FIPS
-conformance claim. Byte layouts are in
+conformance claim.
+
+The Ed25519 half is classical: against a quantum adversary, the post-quantum
+security of `mldsa65-ed25519` rests on its ML-DSA-65 half alone (the "break
+of both schemes" above holds against a classical attacker). The 30 December 2026
+statement lists Ed25519 among the things to migrate (see the paragraph "The
+post-quantum half does the post-quantum work" under Supported algorithms). For
+signatures over sensitive material, prefer `ml-dsa-87` (the `cnsa2` profile's
+signature algorithm) or `ml-dsa-65` used alone. This changes no default. Byte layouts are in
 [`docs/serialization-format.md` §1.1](./docs/serialization-format.md). X.509
 encodings from the RFC are not implemented.
 

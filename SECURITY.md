@@ -53,7 +53,10 @@ default changes, and the other 11 FIPS 205 parameter sets are not
 implemented. It gives signatures a hash-based alternative to ML-DSA: every
 signature this SDK produced before depended on ML-DSA alone, while the
 2026-12-02 ONCD/NSA/CISA joint statement calls for an expedited post-quantum
-transition and public reports describe a theoretical quantum algorithm against
+transition, the 2026-12-30 follow-up statement (ODNI, ONCD, NSA, CISA and NIST; it
+does not mention SLH-DSA) strongly encourages migration to NIST's PQC standards
+when securing sensitive information or systems, and public
+reports describe a theoretical quantum algorithm against
 structured-lattice problems (no practical effect today; not assessed in this
 repository). The primitive is `slh_dsa_sha2_128s` from `@noble/post-quantum`
 0.8.0, **vendored and modified** since 2026-12-20 to close FIPS 205 findings
